@@ -1,0 +1,74 @@
+# 버전 이력 · AI Hub (sch-hermes)
+
+앱 변경 이력 (최신순). **Git 태그 1개 = 1 버전**으로, 그 릴리스에 포함된 변경을 모아 둔다.
+
+## 이 파일의 관리 방법
+
+- 버전의 정본은 **Git 태그(`v*`)** 다. 사용자가 태그를 만들 때 릴리스가 된다.
+- 태그가 없는 변경은 맨 위 `## 미릴리스` 아래 날짜별 `### <주제> (<YYYY-MM-DD>)` 그룹으로 기록한다.
+- AI/에이전트는 **다음 버전 번호를 추측하지 않는다.** `## <태그>` 섹션을 새로 만들거나 `package.json` 버전을 올리지 않는다.
+- 릴리스가 생기면 `## 미릴리스` 내용을 `## <태그> (<YYYY-MM-DD>) · <짧은 해시>` 섹션으로 옮긴다(태그 이름은 Git에 있는 그대로).
+  released 기준은 파일이 아니라 Git 태그에서 읽는다:
+  `git for-each-ref --sort=-v:refname --format='%(refname:short) | %(creatordate:short) | %(objectname:short)' refs/tags`
+- 이 파일은 **한국어**로 쓴다. 규칙: [`.github/rule/documentation.md`](.github/rule/documentation.md).
+
+---
+
+## 미릴리스 (2026-12-28)
+
+### 문서 체계 정비 — docs 카테고리·인덱스·에이전트 가이드 (2026-12-28)
+
+- **배경**: 코드·운영 지식이 README와 코드에만 흩어져 있었다. jtc-tax-refund와 같은 방식의 문서 체계가 필요했다.
+- **구현**: `docs/`를 카테고리 폴더로 구성하고 [`docs/README.md`](docs/README.md)를 인덱스로 둠.
+  - `architecture/`(project-structure, hermes-integration) · `backend/`(backend, api-endpoints, backend-database, worker-protocol, ai-provider, orchestrator, workflow-scheduler) ·
+    `auth/`(login-auth) · `frontend/`(frontend) · `worker/`(worker-client) · `operations/`(deployment, troubleshooting)
+  - `.github/` 가이드: 허브([`copilot-instructions.md`](.github/copilot-instructions.md)), `rule/`(documentation, behavior), `workflow/`(doc-sync, feature-dev), `skill/`(backend, auth, worker, frontend), `role/`
+  - 루트 [`README.md`](README.md)를 진입점으로 재작성, [`VERSION_HISTORY.md`](VERSION_HISTORY.md) 신설 (한국어, 미릴리스 방식)
+- **문서**: 이 항목 포함 전부.
+
+### 로그인 지연 수정 — 세션 풀러 + 단일 쿼리 사용자 동기화 (2026-12-28)
+
+- **배경**: 매직링크 로그인 후 `/auth/callback`이 "로그인 확인 중…"에서 멈춤. `POST /api/auth/session`이 20초 이상 걸리고 첫 시도는 500.
+- **원인**: Transaction pooler(6543) TCP 연결이 이 네트워크에서 5.4초, Prisma 쿼리당 4~6초 → 사용자 동기화(3쿼리)에 ~20초.
+  Session pooler(5432)는 첫 쿼리 ~2.9초 후 ~0.3초.
+- **구현**: `DATABASE_URL`을 Session pooler(5432, `?connection_limit=1`)로 변경, `syncUser`를 단일 SQL upsert로 변경(3쿼리 → 1쿼리, 첫 사용자 admin 로직 유지),
+  콜백 `fetch` 30초 타임아웃, `history.replaceState` 제거.
+- **검증**: `/api/health` 4.5~6.7s → 0.4~0.8s. 실제 매직링크(관리자 generate_link)로 브라우저 로그인 → 대시보드 정상 진입 확인.
+- **문서**: [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) 항목 4, [`docs/backend/backend-database.md`](docs/backend/backend-database.md), [`docs/auth/login-auth.md`](docs/auth/login-auth.md).
+
+### 매직링크 로그인 전환 (2026-12-28)
+
+- **배경**: 비밀번호 로그인은 사용자를 Supabase Dashboard에서 일일이 등록해야 했다.
+- **구현**: `POST /api/auth/magic-link`(Supabase `signInWithOtp`, 신규 사용자 자동 생성, IP당 10분 5회 제한),
+  `POST /api/auth/session`(콜백 토큰 → httpOnly 쿠키 + 사용자 동기화), `/login` 매직링크 폼, `/auth/callback` 콜백 페이지,
+  인증 미들웨어가 `/auth/callback`을 통과.
+- **검증**: mock Supabase + PGlite E2E(otp 호출 인자, 400/429, 세션 교환·쿠키·`/api/auth/me`, 브라우저 콜백 흐름) 및 실제 Supabase 매직링크 로그인 확인.
+- **문서**: [`docs/auth/login-auth.md`](docs/auth/login-auth.md).
+
+### Windows Smart App Control 대응 — oxc-transform WASM 폴백 (2026-12-28)
+
+- **배경**: `npm run dev`가 `Cannot find native binding`으로 실패. 실제 원인은 Smart App Control의 파일 차단(CodeIntegrity 3077/3118).
+- **구현**: devDependency `@oxc-transform/binding-wasm32-wasi@0.143.0` 추가(네이티브 차단 시 WASM 폴백). Linux/Docker 빌드는 기존 네이티브 사용.
+- **검증**: `npm run dev`·`npm run build` 정상(기동 시 WASI ExperimentalWarning만 출력).
+- **문서**: [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) 항목 1.
+
+### Fly 앱 이름 정리 (2026-12-28)
+
+- `fly.toml`의 `app`을 `sch6393-hermes`, `primary_region`을 `nrt`로 통일하고 README/.env.example의 참조를 정리.
+
+### Phase 1~8 구현 (2026-12-28)
+
+- **구현**: Nuxt 3 + Prisma(Supabase) 기반 AI Hub —
+  Supabase Auth, Worker 프로토콜(register/heartbeat/claim/start/complete/fail/cancel + lease reaper), Windows Python Worker 클라이언트,
+  Task 관리, AI Provider 추상화(Hermes/OpenAI 호환 + 재시도 + 사용량 기록), Orchestrator(계획→분배→분석, Tool Registry),
+  Workflow 엔진 + cron 스케줄러, 감사 로그, 대시보드 페이지(대시보드/오케스트레이터/워크플로우/설정).
+- **검증**: PGlite + mock Supabase + mock Hermes로 실제 빌드 서버 E2E(작업 실행, lease 만료 복구·최대 시도 실패, 실행 중 취소, 오케스트레이터 완주, 워크플로우 2단계, 스케줄 트리거, AI 사용량 기록), `npm run typecheck`·`build`.
+- **문서**: `docs/` 전체.
+
+### 프로젝트 초기화 (2026-12-28)
+
+- `first commit` — 프로젝트 README 초기본.
+
+## 릴리스
+
+아직 없음 (Git 태그 없음).
