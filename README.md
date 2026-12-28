@@ -26,7 +26,8 @@ Hermes(Nous Research 오픈소스 에이전트)를 중심으로, **Fly.io 중앙
 | 문서 | 내용 |
 |---|---|
 | [`docs/architecture/project-structure.md`](docs/architecture/project-structure.md) | 전체 구조, 저장소 트리, 기술 스택, 구현 현황 |
-| [`docs/architecture/hermes-integration.md`](docs/architecture/hermes-integration.md) | Hermes 연동 설계 (역할 분담·AI 호출 경로·Hermes 앱 배포 계획) |
+| [`docs/architecture/hermes-integration.md`](docs/architecture/hermes-integration.md) | Hermes 연동 설계 (역할 분담·사용자별 프로필·키 동기화·라우팅) |
+| [`hermes-agent/README.md`](hermes-agent/README.md) | Hermes 에이전트 앱 Fly 배포 절차 |
 | [`docs/backend/backend.md`](docs/backend/backend.md) | Nitro 서버 개요, utils/plugins, 공통 규칙 |
 | [`docs/backend/api-endpoints.md`](docs/backend/api-endpoints.md) | 전체 API + 인증 방식 + 환경변수 |
 | [`docs/backend/backend-database.md`](docs/backend/backend-database.md) | Prisma 스키마, 마이그레이션, Supabase pooler |
@@ -63,6 +64,7 @@ npm run dev                   # http://localhost:3000
 | `APP_URL` | 매직링크 redirect 기준 주소 (배포: `https://sch6393-hermes.fly.dev`) |
 | `WORKER_TOKEN_PEPPER` / `WORKER_REGISTRATION_TOKEN` | Worker 토큰 해시 pepper / 최초 등록 토큰 |
 | `AI_KEY_ENCRYPTION_SECRET` | 사용자 AI Provider API 키 암호화(AES-256-GCM). 비우면 `WORKER_TOKEN_PEPPER` 사용 |
+| `HERMES_API_URL` / `HERMES_DASHBOARD_URL` / `HERMES_DASHBOARD_SESSION_TOKEN` | Hermes 앱(별도 Fly 앱) 연결 — 사용자별 프로필 동기화·라우팅 |
 | `AI_PROVIDER` + `HERMES_API_URL`·`HERMES_API_KEY` 또는 `OPENAI_API_KEY` | AI 폴백 설정 (사용자 Provider가 있으면 그쪽 우선) |
 | `AI_MODEL`, `AI_TIMEOUT_MS`, `AI_MAX_TOKENS`, `*_RUNNER_INTERVAL_MS`, `RUNNERS_DISABLED` 등 | 선택 설정 |
 
@@ -81,6 +83,6 @@ npm run dev                   # http://localhost:3000
 
 ## 구현 현황 요약
 
-Phase 1(기반) · 2(인증) · 3(Worker) · 4(Task) · 5(AI Provider) · 6(Orchestrator) · 7(Workflow/Scheduler) · 9(사용자별 Provider·채팅·레이어) 완료,
+Phase 1(기반) · 2(인증) · 3(Worker) · 4(Task) · 5(AI Provider) · 6(Orchestrator) · 7(Workflow/Scheduler) · 9(사용자별 Provider·채팅·레이어) · 10(Hermes 앱·사용자별 프로필) 완료,
 Phase 8(안정화) 진행 중 — 백업/복구·성능·보안 검증, Fly 배포·Hermes 앱 기동이 남아 있다.
 자세한 내용은 [`docs/architecture/project-structure.md`](docs/architecture/project-structure.md)를 본다.

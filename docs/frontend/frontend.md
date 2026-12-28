@@ -23,7 +23,7 @@ nuxt.config.ts              compatibilityDate 2026-01-01, devtools off, typescri
 | `/chat` | `pages/chat.vue` | 채팅: 세션 목록(새 대화·삭제) · 메시지 버블(provider/model 표시) · 모델 선택(내 Provider의 모델, `providerId::model`) · Enter 전송(Shift+Enter 줄바꿈) |
 | `/orchestrator` | `pages/orchestrator.vue` | 자연어 요청 → `POST /api/orchestrator/run` → **2초 폴링**으로 `planning/dispatched` 추적 → 계획 요약·Task 표·최종 보고·최근 실행 목록 |
 | `/workflows` | `pages/workflows.vue` | 워크플로우 생성(이름 + definition JSON) · 목록(단계·실행 버튼·최근 실행 3개/작업 상태) · 스케줄 생성(이름·cron·워크플로우)·토글·삭제. **4초 폴링** |
-| `/settings` | `pages/settings.vue` | AI Provider 관리(템플릿 선택 → 이름·kind·baseUrl·apiKey·모델 저장/수정/삭제, 모델 기본 지정, 키는 끝 4자리만 표시) · 사용자 레이어 편집(이름·내용·켜기/끄기·수정·삭제) · AI 사용량 요약과 최근 로그 |
+| `/settings` | `pages/settings.vue` | AI Provider 관리(템플릿 선택 → 이름·kind·baseUrl·apiKey·모델 저장/수정/삭제, 모델 기본 지정, 키는 끝 4자리만 표시) · 사용자 레이어 편집(이름·내용·켜기/끄기·수정·삭제) · Hermes 에이전트 카드(연결 상태·프로필·Provider 매핑·지금 동기화) · AI 사용량 요약과 최근 로그 |
 
 - 새 페이지를 추가하려면 `components/AppHeader.vue`의 `links` 배열에 메뉴를 추가한다.
 - 모든 인증 API 호출은 쿠키 기반이므로 별도 토큰 처리가 필요 없다(`useFetch`가 SSR에서 쿠키를 전달).

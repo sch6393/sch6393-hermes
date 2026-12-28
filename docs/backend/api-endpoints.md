@@ -123,6 +123,13 @@ Task 생성 시 `input`은 자유 JSON이며 UI가 보내는 형태는 `{ "execu
 | DELETE | `/api/chat/sessions/:id` | 세션 삭제(메시지 CASCADE) |
 | POST | `/api/chat/sessions/:id/messages` | `{content(1-8000), providerId?, model?}` → 메시지 저장 → AI 호출(히스토리 30개 + 활성 레이어) → 응답 저장 → `{message, session}` |
 
+## Hermes (`/api/hermes`) — 사용자 인증
+
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/api/hermes/status` | `{configured, routing, apiBaseUrl, dashboardUrl, profile{name,syncedAt,syncError}, providers[{name,hermesProvider}]}` |
+| POST | `/api/hermes/sync` | 내 AI Provider 키를 Hermes 앱의 내 프로필로 지금 동기화. 미구성 503, 실패 502 |
+
 ## 환경변수
 
 | 이름 | 필수 | 용도 |
@@ -136,7 +143,10 @@ Task 생성 시 `input`은 자유 JSON이며 UI가 보내는 형태는 `{ "execu
 | `WORKER_REGISTRATION_TOKEN` | 필수 | Worker 최초 등록 토큰 |
 | `WORKER_OWNER_EMAIL` | 선택 | 등록 Worker 소유자. 비우면 첫 admin |
 | `AI_PROVIDER` | 선택 | `hermes` \| `openai`. 비우면 HERMES 설정 여부로 결정. **사용자 Provider가 우선**이며 env는 폴백 |
-| `HERMES_API_URL` / `HERMES_API_KEY` | 조건부 | Hermes API Server (예: `http://<app>.internal:8642`) |
+| `HERMES_API_URL` / `HERMES_API_KEY` | 조건부 | Hermes API Server (예: `http://sch6393-hermes-agent.internal:8642`). 프로필 라우팅 시 `{HERMES_API_URL}/p/<profile>/v1` 사용 |
+| `HERMES_DASHBOARD_URL` | 선택 | Hermes Webapp 관리 API 주소 (`http://sch6393-hermes-agent.internal:9120`). 비우면 `HERMES_API_URL` 호스트:9120 |
+| `HERMES_DASHBOARD_SESSION_TOKEN` | 선택 | Hermes 앱 `HERMES_DASHBOARD_SESSION_TOKEN` 과 같은 값. 설정 시 사용자별 프로필 동기화·프로필 경유 라우팅 활성 |
+| `HERMES_ROUTE_DISABLED` / `HERMES_SYNC_DISABLED` | 선택 | `true` 면 각각 라우팅만/동기화 자체를 끔 |
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` | 조건부 | `AI_PROVIDER=openai`일 때 |
 | `AI_MODEL` / `AI_TIMEOUT_MS` / `AI_MAX_TOKENS` | 선택 | 기본 `hermes-agent`(hermes) / `gpt-4o-mini`(openai) · 60000ms · 2048(Anthropic) |
 | `AI_KEY_ENCRYPTION_SECRET` | 선택 | 사용자 AI Provider API 키 암호화(AES-256-GCM). 비우면 `WORKER_TOKEN_PEPPER` 사용. 바꾸면 기존 키 복호화 불가 |

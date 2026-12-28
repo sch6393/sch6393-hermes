@@ -16,6 +16,30 @@
 
 ## 미릴리스 (2026-12-28)
 
+### Hermes 에이전트 앱 + 사용자별 프로필·키 동기화·라우팅 (2026-12-28)
+
+- **배경**: Fly에 Hermes 에이전트 앱을 추가로 배포하고, 웹 대시보드에서 사용자가 등록한 AI Provider 키를
+  Hermes에도 적용하되 **사용자마다 별도(격리)** 로 쓰도록 해야 했다.
+- **구현**:
+  - 스키마: `hermes_profiles`(user 1:1, `profile_name`, `api_server_key_encrypted`, `synced_at`, `sync_error`)
+    — `prisma/migrations/20261228110000_hermes_profiles` (Supabase 적용 완료).
+  - `server/utils/hermes.ts`: Hermes Webapp 관리 API(`:9120`, `X-Hermes-Session-Token`) 클라이언트 —
+    `POST /api/profiles` + `PUT/DELETE /api/env?profile=...` 로 사용자별 프로필/키 동기화,
+    `resolveHermesRoute` 로 `/p/<profile>/v1` 경로·프로필 API 키 조회. Provider→Hermes slug/env 매핑
+    (openai→openai-api, anthropic, deepseek, gemini, xai, openrouter; custom 은 직접 호출).
+  - `server/utils/ai.ts`: Provider 프리셋에 openrouter 추가. Hermes 구성 시 `chatCompletion` 이
+    **Hermes 프로필 경유**로 먼저 호출(`provider`+`model` 전달)하고, 실패하면 기존 직접 호출로 폴백.
+  - API: `GET /api/hermes/status`, `POST /api/hermes/sync`. Provider 저장/삭제 시 자동 동기화(실패해도 저장은 성공).
+  - 배포 산출물: `hermes-agent/fly.toml`(앱 `sch6393-hermes-agent`, 공식 이미지, 내부 전용) + `hermes-agent/README.md`.
+  - UI: `/settings` 에 Hermes 에이전트 카드(상태·프로필·Provider 매핑·지금 동기화).
+  - 환경변수: `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_SESSION_TOKEN`, `HERMES_ROUTE_DISABLED`, `HERMES_SYNC_DISABLED`.
+- **검증**: typecheck·build 통과. PGlite + mock Supabase/Provider/Hermes E2E 39개 시나리오 통과.
+  추가로 **로컬 실제 Hermes v1.0.7 게이트웨이**를 임시 `HERMES_HOME` 으로 띄워
+  `POST /api/profiles`·`PUT /api/env?profile=`·`/p/<profile>/v1/chat/completions`(프로필 키 인증, 프로필 `.env`의
+  프로바이더 키·모델 사용)가 실제로 동작함을 확인.
+- **문서**: `docs/architecture/hermes-integration.md` 재작성, `hermes-agent/README.md` 신설,
+  api-endpoints·ai-provider·backend-database·backend·frontend·deployment·project-structure·README·docs/README·`.env.example` 갱신.
+
 ### 사용자별 AI Provider · 채팅 세션 · 사용자 레이어 (2026-12-28)
 
 - **배경**: AI 모델을 사용자별로 고르고(DeepSeek·Gemini·Claude·ChatGPT·Grok 등) 각자 API 키로 호출해야 했고,

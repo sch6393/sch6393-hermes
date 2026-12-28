@@ -24,7 +24,8 @@
 | 문서 | 다루는 내용 |
 |---|---|
 | [`architecture/project-structure.md`](architecture/project-structure.md) | 전체 구성도, 저장소 트리, 기술 스택, 구현 현황(Phase 1~8) |
-| [`architecture/hermes-integration.md`](architecture/hermes-integration.md) | Hermes 중심 설계 — Hermes가 담당하는 것과 Hub가 소유하는 것, 데이터 분리, Hermes 앱 배포 계획 |
+| [`architecture/hermes-integration.md`](architecture/hermes-integration.md) | Hermes 중심 설계 — 역할 분담, Hermes 앱(Fly) 배포, 사용자별 프로필·키 동기화, 프로필 경유 라우팅 |
+| [`../hermes-agent/README.md`](../hermes-agent/README.md) | Hermes 에이전트 앱 Fly 배포 절차 (앱·볼륨·시크릿·webapp 설정·Hub 연결) |
 
 ## 백엔드
 

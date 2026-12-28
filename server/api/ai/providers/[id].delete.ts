@@ -18,5 +18,7 @@ export default defineEventHandler(async (event) => {
     targetId: providerId,
   })
 
+  await syncUserHermesProfileQuietly(user.id)
+
   return { ok: true }
 })

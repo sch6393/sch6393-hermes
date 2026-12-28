@@ -16,6 +16,17 @@
 - `HERMES_API_KEY`가 placeholder(`<API_SERVER_KEY>`)이면 "미설정"으로 본다. 사용자 Provider도 없고 env도 없으면 `createError(503)`.
 - `GET /api/ai/status`는 `{configured, source: 'user'|'env'|null, provider, model, baseUrl(프로토콜//호스트)}`를 반환한다. **키는 노출하지 않는다.**
 
+### Hermes 경유 (사용자 프로필)
+
+- 사용자 Provider 가 Hermes 내장 provider 로 매핑되면(openai·anthropic·deepseek·gemini·xai·openrouter) `chatCompletion` 은 먼저 **Hermes 사용자 프로필**로 호출한다:
+  `POST {HERMES_API_URL}/p/<profile>/v1/chat/completions` (`Authorization: Bearer <프로필 API_SERVER_KEY>`, 본문에 `provider: <slug>` + `model` 포함).
+- Hermes 앱 미구성·호출 실패 시 기존 **직접 호출로 폴백**한다 (가용성 우선). Custom 엔드포인트는 항상 직접 호출.
+- 동기화·라우팅 상세는 [Hermes 연동 설계](../architecture/hermes-integration.md) 참고.
+
+### Provider 프리셋 (`PROVIDER_PRESETS`)
+
+openai · anthropic · deepseek · gemini(OpenAI 호환) · xai · openrouter · custom.
+
 ## 사용자별 Provider (`ai_providers`)
 
 - `GET /api/ai/providers` → `{ presets, providers }`. `presets`는 UI 템플릿(openai · anthropic · deepseek · gemini · xai · custom)이며, 모델명은 사용자가 수정할 수 있다.
@@ -83,6 +94,6 @@
 ## 관련 문서
 
 - [채팅 세션 · 사용자 레이어](chat-layers.md)
-- [Orchestrator](orchestrator.md)
+- [Hermes 연동 설계](../architecture/hermes-integration.md) · [Orchestrator](orchestrator.md)
 - [Hermes 연동 설계](../architecture/hermes-integration.md)
 - [API 엔드포인트](api-endpoints.md) · [설정 화면](../frontend/frontend.md)

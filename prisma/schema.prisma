@@ -56,6 +56,7 @@ model User {
   orchestratorRuns   OrchestratorRun[]
   chatSessions       ChatSession[]
   userLayers         UserLayer[]
+  hermesProfile      HermesProfile?
 
   @@map("users")
 }
@@ -395,4 +396,20 @@ model UserLayer {
 
   @@unique([userId, name])
   @@map("user_layers")
+}
+
+/// Hermes 앱(Fly)의 사용자별 에이전트 프로필 매핑. API_SERVER_KEY는 암호화해 보관한다.
+model HermesProfile {
+  id                    String   @id @default(uuid()) @db.Uuid
+  userId                String   @unique @map("user_id") @db.Uuid
+  profileName           String   @unique @map("profile_name")
+  apiServerKeyEncrypted String   @map("api_server_key_encrypted") @db.Text
+  syncedAt              DateTime? @map("synced_at")
+  syncError             String?  @map("sync_error") @db.Text
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("hermes_profiles")
 }

@@ -22,6 +22,7 @@ Hermes 자체 SQLite에 있고 이 DB에 들어오지 않는다 ([hermes-integra
 | `prisma/migrations/20261228000000_init` | 초기 전체 스키마(users, agents, worker_devices, worker_tokens, tasks, task_events, workflows, workflow_executions, schedules, ai_providers, ai_model_configs, ai_usage_logs, audit_logs) |
 | `prisma/migrations/20261228091500_orchestrator_runs` | `orchestrator_runs` 테이블 + `tasks.orchestrator_run_id`(FK `SET NULL`, 인덱스) |
 | `prisma/migrations/20261228100000_providers_chat_layers` | `ai_providers.api_key_encrypted`·`key_hint` 추가 + `chat_sessions`·`chat_messages`·`user_layers` 테이블 |
+| `prisma/migrations/20261228110000_hermes_profiles` | `hermes_profiles` 테이블 (사용자별 Hermes 프로필 매핑·프로필 API 키) |
 
 - 마이그레이션 SQL은 오프라인으로 작성해 커밋했다(`prisma migrate diff`는 pooler에서 P1017로 실패 → 수동 작성).
 - 스키마 변경 시: `schema.prisma` 수정 → 마이그레이션 추가 → `npx prisma migrate deploy` → `npx prisma generate`.
@@ -97,6 +98,10 @@ Hermes 자체 SQLite에 있고 이 DB에 들어오지 않는다 ([hermes-integra
 - `user_id` FK(CASCADE), `name`(사용자 내 unique, 50자), `content`, `enabled` 기본 true. `(user_id, name)` unique.
 - 활성 레이어는 채팅·오케스트레이터 프롬프트에 주입된다 — [chat-layers](chat-layers.md).
 
+### hermes_profiles
+- `user_id` unique FK(CASCADE), `profile_name` unique(`u<userId 앞 12자>`), `api_server_key_encrypted`(프로필 API_SERVER_KEY, AES-256-GCM), `synced_at?`, `sync_error?`.
+- Hermes 앱의 사용자 전용 프로필과 1:1 매핑 — [Hermes 연동 설계](../architecture/hermes-integration.md).
+
 ### ai_usage_logs
 - `id` BIGSERIAL, `user_id?`(SET NULL), `provider_id?`, `model_config_id?`, `task_id?`, `model`, `input_tokens`, `output_tokens`, `cached_tokens`, `cost?` Decimal, `latency_ms?`, `status`(`ok`|`error`), `error_message?`.
 - `chatCompletion`이 호출마다 1행 기록(성공·실패 모두). 인덱스 `(user_id, created_at)`.
@@ -117,6 +122,7 @@ workflow_executions 1─n tasks
 orchestrator_runs 1─n tasks
 ai_providers 1─n ai_model_configs, ai_usage_logs ; ai_model_configs 1─n agents, ai_usage_logs
 chat_sessions 1─n chat_messages
+users 1─1 hermes_profiles
 ```
 
 ## 관련 문서

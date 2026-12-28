@@ -53,9 +53,19 @@ interface UsageSummary {
 
 useHead({ title: '설정 — AI Hub' })
 
+interface HermesStatus {
+  configured: boolean
+  routing: boolean
+  apiBaseUrl: string | null
+  dashboardUrl: string | null
+  profile: { name: string; syncedAt: string | null; syncError: string | null } | null
+  providers: Array<{ name: string; hermesProvider: string | null }>
+}
+
 const { data: providersData, refresh: refreshProviders } = await useFetch<{ presets: Preset[]; providers: ProviderDto[] }>('/api/ai/providers')
 const { data: layersData, refresh: refreshLayers } = await useFetch<{ layers: Layer[] }>('/api/layers')
 const { data: usageData, refresh: refreshUsage } = await useFetch<{ logs: UsageLog[]; summary: UsageSummary }>('/api/ai/usage')
+const { data: hermesData, refresh: refreshHermes } = await useFetch<HermesStatus>('/api/hermes/status')
 
 const presets = computed<Preset[]>(() => providersData.value?.presets ?? [])
 const providers = computed<ProviderDto[]>(() => providersData.value?.providers ?? [])
@@ -247,10 +257,31 @@ async function deleteLayer(layer: Layer) {
   }
 }
 
+const hermes = computed<HermesStatus | null>(() => hermesData.value ?? null)
+const hermesError = ref('')
+const syncingHermes = ref(false)
+
+async function syncHermes() {
+  if (syncingHermes.value) return
+  syncingHermes.value = true
+  hermesError.value = ''
+  try {
+    await $fetch('/api/hermes/sync', { method: 'POST' })
+    await refreshHermes()
+  }
+  catch (error: unknown) {
+    hermesError.value = (error as { statusMessage?: string }).statusMessage ?? 'Hermes 동기화 실패'
+  }
+  finally {
+    syncingHermes.value = false
+  }
+}
+
 function refreshAll() {
   refreshProviders()
   refreshLayers()
   refreshUsage()
+  refreshHermes()
 }
 
 function formatTime(value: string) {
@@ -431,6 +462,48 @@ function formatTime(value: string) {
           {{ layerError }}
         </p>
       </section>
+
+      <!-- Hermes 에이전트 -->
+      <section class="card">
+        <h2>Hermes 에이전트 (사용자별 프로필)</h2>
+        <p class="muted small">
+          Hermes 앱(Fly)에 내 전용 에이전트 프로필을 만들고, 위에서 등록한 Provider API 키를 그 프로필로 동기화합니다.
+          Hermes 가 구성되면 채팅·오케스트레이터의 AI 호출이 내 Hermes 프로필을 거쳐 실행됩니다(실패 시 직접 호출로 폴백).
+        </p>
+        <template v-if="hermes">
+          <div class="provider-head">
+            <span class="badge" :class="hermes.configured ? 'status-ok' : 'status-cancelled'">
+              {{ hermes.configured ? 'Hermes 연결됨' : 'Hermes 미구성' }}
+            </span>
+            <span class="badge" :class="hermes.routing ? 'status-ok' : 'status-cancelled'">
+              {{ hermes.routing ? 'Hermes 경유 라우팅' : '직접 호출' }}
+            </span>
+            <span v-if="hermes.profile" class="mono small">profile: {{ hermes.profile.name }}</span>
+            <span v-if="hermes.profile?.syncedAt" class="muted small">동기화: {{ formatTime(hermes.profile.syncedAt) }}</span>
+            <span class="spacer" />
+            <button class="ghost" :disabled="!hermes.configured || syncingHermes" @click="syncHermes">
+              {{ syncingHermes ? '동기화 중…' : '지금 동기화' }}
+            </button>
+          </div>
+          <p v-if="hermes.profile?.syncError" class="bad small">
+            마지막 동기화 오류: {{ hermes.profile.syncError }}
+          </p>
+          <div v-if="hermes.providers.length" class="models">
+            <span v-for="item in hermes.providers" :key="item.name" class="model-chip">
+              {{ item.name }}
+              <span class="muted small">{{ item.hermesProvider ? `→ ${item.hermesProvider}` : '직접 호출만' }}</span>
+            </span>
+          </div>
+          <p v-if="!hermes.configured" class="muted small">
+            Hermes 앱을 배포한 뒤 <code>HERMES_API_URL</code>·<code>HERMES_DASHBOARD_SESSION_TOKEN</code>을 설정하면 활성화됩니다
+            (<code>docs/operations/deployment.md</code> · <code>hermes-agent/README.md</code>).
+          </p>
+        </template>
+        <p v-if="hermesError" class="bad">
+          {{ hermesError }}
+        </p>
+      </section>
+
 
       <!-- AI 사용량 -->
       <section class="card">

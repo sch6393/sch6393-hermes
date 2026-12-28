@@ -51,6 +51,10 @@ export interface AiEndpoint {
   baseUrl: string
   apiKey: string
   model: string
+  /** Hermes 내장 provider slug (사용자 Provider 가 매핑되면 설정) */
+  hermesProvider?: string
+  /** 요청을 Hermes API 서버로 보내는 중이면 true (body 에 provider 를 싣는다) */
+  viaHermes?: boolean
 }
 
 /** UI에서 고를 수 있는 Provider 템플릿 (모델명은 사용자가 수정할 수 있다). */
@@ -60,6 +64,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   { key: 'deepseek', label: 'DeepSeek', kind: 'openai-compatible', baseUrl: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] },
   { key: 'gemini', label: 'Google Gemini (OpenAI 호환)', kind: 'openai-compatible', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', models: ['gemini-2.5-pro', 'gemini-2.5-flash'] },
   { key: 'xai', label: 'xAI (Grok)', kind: 'openai-compatible', baseUrl: 'https://api.x.ai/v1', models: ['grok-4', 'grok-3-mini'] },
+  { key: 'openrouter', label: 'OpenRouter', kind: 'openai-compatible', baseUrl: 'https://openrouter.ai/api/v1', models: ['openrouter/auto'] },
   { key: 'custom', label: 'Custom (OpenAI 호환 엔드포인트)', kind: 'openai-compatible', baseUrl: '', models: [] },
 ]
 
@@ -153,6 +158,7 @@ export async function resolveUserAiConfig(
       baseUrl: baseUrl.replace(/\/+$/, ''),
       apiKey,
       model: modelConfig.model,
+      hermesProvider: hermesProviderFor(provider)?.slug,
     }
   }
 
@@ -180,6 +186,7 @@ export async function resolveUserAiConfig(
     baseUrl: provider.baseUrl.replace(/\/+$/, ''),
     apiKey,
     model: options.model || modelConfig.model,
+    hermesProvider: hermesProviderFor(provider)?.slug,
   }
 }
 
@@ -269,7 +276,12 @@ async function callOpenAiCompatible(
   const data = await requestJson(
     `${endpoint.baseUrl}/chat/completions`,
     { Authorization: `Bearer ${endpoint.apiKey}` },
-    { model: endpoint.model, messages, temperature: options.temperature ?? 0.2 },
+    {
+      model: endpoint.model,
+      messages,
+      temperature: options.temperature ?? 0.2,
+      ...(endpoint.viaHermes && endpoint.hermesProvider ? { provider: endpoint.hermesProvider } : {}),
+    },
     timeoutMs,
   ) as {
     choices?: Array<{ message?: { content?: string } }>
@@ -356,6 +368,42 @@ export async function chatCompletion(messages: ChatMessage[], options: ChatOptio
   const endpoint = await resolveAiEndpoint({ userId: options.userId, providerId: options.providerId, model: options.model })
   const timeoutMs = options.timeoutMs ?? Number(process.env.AI_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS)
   const startedAt = Date.now()
+
+  // Hermes 앱이 구성되고 사용자 Provider 가 Hermes 내장 provider 로 매핑되면 사용자 프로필 경유로 먼저 시도한다.
+  if (options.userId && endpoint.hermesProvider) {
+    const route = await resolveHermesRoute({ userId: options.userId, model: endpoint.model, providerSlug: endpoint.hermesProvider })
+    if (route) {
+      try {
+        const viaHermes: AiEndpoint = {
+          provider: endpoint.provider,
+          providerId: endpoint.providerId,
+          modelConfigId: endpoint.modelConfigId,
+          protocol: 'openai',
+          baseUrl: route.baseUrl,
+          apiKey: route.apiKey,
+          model: route.model,
+          hermesProvider: route.provider,
+          viaHermes: true,
+        }
+        const result = await callOpenAiCompatible(viaHermes, messages, options, timeoutMs)
+        await logUsage({
+          userId: options.userId,
+          taskId: options.taskId,
+          providerId: endpoint.providerId,
+          modelConfigId: endpoint.modelConfigId,
+          model: endpoint.model,
+          usage: result.usage,
+          latencyMs: Date.now() - startedAt,
+          status: 'ok',
+        })
+        return { content: result.content, provider: endpoint.provider, model: endpoint.model, usage: result.usage }
+      }
+      catch (error) {
+        console.warn('[ai] Hermes route failed, falling back to direct provider:', error instanceof Error ? error.message : error)
+      }
+    }
+  }
+
   let lastError = 'unknown error'
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {

@@ -35,7 +35,8 @@ npm run dev                   # http://localhost:3000
 | `WORKER_TOKEN_PEPPER` | 임의 64자 hex |
 | `WORKER_REGISTRATION_TOKEN` | 임의 토큰 (Worker `config.json`의 `registrationToken`과 동일) |
 | `AI_KEY_ENCRYPTION_SECRET` | (선택) 로그인 사용자의 AI Provider API 키 암호화(AES-256-GCM) 키. 비우면 `WORKER_TOKEN_PEPPER`를 사용한다. **한 번 정하면 바꾸지 않는다**(바꾸면 저장된 키 복호화 실패 → 사용자가 다시 입력) |
-| `AI_PROVIDER` / `HERMES_API_URL` / `HERMES_API_KEY` | 사용자별 Provider를 `/settings`에서 등록하면 그 설정이 우선한다. 아래 env는 **폴백**(Hermes 배포 전이면 `AI_PROVIDER=openai` + `OPENAI_API_KEY`) |
+| `HERMES_API_URL` / `HERMES_DASHBOARD_URL` / `HERMES_DASHBOARD_SESSION_TOKEN` | Hermes 앱(별도 Fly 앱) 연결 — [Hermes 앱 배포](#hermes-앱-배포-선택) |
+| `AI_PROVIDER` / `HERMES_API_KEY` | 사용자별 Provider를 `/settings`에서 등록하면 그 설정이 우선한다. 아래 env는 **폴백**(Hermes 배포 전이면 `AI_PROVIDER=openai` + `OPENAI_API_KEY`) |
 
 pooler host/리전은 Supabase Dashboard → **Connect**에 표시된 실제 값이다. 이 프로젝트는 리전 `eu-west-1` → `aws-0-eu-west-1.pooler.supabase.com`.
 
@@ -69,6 +70,7 @@ fly apps create sch6393-hermes --org <org>
 | `APP_URL` | `https://sch6393-hermes.fly.dev` |
 | `AI_KEY_ENCRYPTION_SECRET` | (권장) 64자 hex. 사용자가 입력한 AI Provider API 키 암호화 키. 생략 시 `WORKER_TOKEN_PEPPER` 사용 |
 | AI 폴백 (하나 선택) | 사용자별 Provider를 `/settings`에서 등록하는 것이 기본. 폴백으로 `AI_PROVIDER=openai` + `OPENAI_API_KEY` 또는 Hermes 앱 배포 후 `AI_PROVIDER=hermes` + `HERMES_API_URL=http://<hermes-app>.internal:8642` + `HERMES_API_KEY` |
+| Hermes 앱 연결 (선택) | `HERMES_API_URL=http://sch6393-hermes-agent.internal:8642`, `HERMES_DASHBOARD_URL=http://sch6393-hermes-agent.internal:9120`, `HERMES_DASHBOARD_SESSION_TOKEN=<Hermes 앱과 동일>`, `HERMES_API_KEY=<Hermes API_SERVER_KEY>` |
 
 - `WORKER_OWNER_EMAIL`(선택)은 비워도 첫 admin에게 Worker가 귀속된다.
 - 확인: `fly secrets list` (이름만 표시). 시크릿 설정 시 머신이 재시작된다.
@@ -102,6 +104,22 @@ curl https://sch6393-hermes.fly.dev/api/health    # → {"status":"ok","database
 
 - 현재 Fly `nrt`(도쿄) ↔ Supabase `eu-west-1`(아일랜드)로 거리가 멀어 DB 왕복이 수백 ms 수준이다. 느리면 `primary_region`을 `lhr`/`fra`로 바꿔 재배포하면 된다(DB·도메인 변경 없음).
 - 커스텀 도메인을 붙이면 `fly certs add <도메인>` + DNS 설정 후 그 도메인 기준으로 `APP_URL`과 Supabase Redirect URL을 함께 추가한다.
+
+## Hermes 앱 배포 (선택)
+
+Hermes 에이전트 런타임을 별도 Fly 앱(`sch6393-hermes-agent`)으로 띄워 Hub 의 AI 호출을 사용자별 Hermes 프로필로 라우팅한다.
+전체 절차·명령은 [`hermes-agent/README.md`](../../hermes-agent/README.md) 에 있다.
+
+요약:
+1. `fly apps create sch6393-hermes-agent --org <org>` + `fly volumes create hermes_data -a sch6393-hermes-agent -r nrt -s 1` (공개 IP는 만들지 않음)
+2. Hermes 앱 시크릿: `API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN`
+3. `fly deploy -a sch6393-hermes-agent -c hermes-agent/fly.toml`
+4. 최초 1회 `fly ssh console` 로 `webapp.enabled=true` / `webapp.host=0.0.0.0` / `webapp.port=9120` 설정 후 재시작
+5. Hub 시크릿: `HERMES_API_URL=http://sch6393-hermes-agent.internal:8642`, `HERMES_DASHBOARD_URL=http://sch6393-hermes-agent.internal:9120`, `HERMES_DASHBOARD_SESSION_TOKEN=<같은 값>`, `HERMES_API_KEY=<API_SERVER_KEY>`
+
+- 사용자별 프로필 생성·키 동기화는 Hub 가 Webapp 관리 API(`:9120`)로 자동 수행한다 (`/settings` → "지금 동기화").
+- `HERMES_ROUTE_DISABLED=true` 로 라우팅만 끌 수 있고, `HERMES_SYNC_DISABLED=true` 로 동기화 자체를 끌 수 있다.
+- 상세 아키텍처: [Hermes 연동 설계](../architecture/hermes-integration.md).
 
 ## 마이그레이션
 

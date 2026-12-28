@@ -53,6 +53,7 @@ sch-hermes/
 │   │   ├── ai/                  #   status · usage · providers (목록/저장/기본 지정/삭제)
 │   │   ├── layers/              #   사용자 레이어 목록/저장/삭제
 │   │   ├── chat/                #   세션 목록/생성/상세/삭제 · 메시지 전송
+│   │   ├── hermes/              #   status · sync (내 프로필로 키 동기화)
 │   ├── utils/                   # 서버 공용 로직 (자동 import)
 │   │   ├── prisma.ts            #   PrismaClient 싱글턴
 │   │   ├── supabase.ts          #   Supabase Auth 클라이언트(secret key)
@@ -63,6 +64,7 @@ sch-hermes/
 │   │   ├── ai.ts                #   Provider 추상화(사용자 설정 우선), chatCompletion, 사용량 기록
 │   │   ├── crypto.ts            #   AI Provider 키 암호화(AES-256-GCM)
 │   │   ├── ai-providers.ts      #   Provider 공개 DTO (키 제외)
+│   │   ├── hermes.ts            #   Hermes 관리 API 클라이언트·프로필 동기화·라우팅
 │   │   ├── layers.ts            #   활성 사용자 레이어 → 프롬프트 텍스트
 │   │   ├── tools.ts             #   Tool Registry (echo · hermes)
 │   │   ├── orchestrator.ts      #   계획/분석/진행
@@ -75,8 +77,9 @@ sch-hermes/
 │       ├── workflow-runner.ts
 │       └── scheduler.ts
 ├── prisma/
-│   ├── schema.prisma            # 컨트롤 플레인 스키마 (17개 모델)
-│   └── migrations/              #   20261228000000_init, 20261228091500_orchestrator_runs, 20261228100000_providers_chat_layers
+│   ├── schema.prisma            # 컨트롤 플레인 스키마 (18개 모델)
+│   └── migrations/              #   20261228000000_init, 20261228091500_orchestrator_runs, 20261228100000_providers_chat_layers, 20261228110000_hermes_profiles
+├── hermes-agent/                # Hermes 에이전트 런타임 Fly 앱 (fly.toml + 배포 README)
 ├── worker-client/windows/       # Windows PC Worker (Python 3.10+, 표준 라이브러리만)
 │   ├── worker.py
 │   ├── config.example.json
@@ -130,6 +133,7 @@ sch-hermes/
 | Phase 7 | Workflow 엔진, cron 스케줄러 | 완료 |
 | Phase 8 | 감사 로그, 안정성 | 진행 중 — 백업/복구·성능·보안 검증, Fly 배포·Hermes 앱 기동 남음 |
 | Phase 9 | 사용자별 AI Provider(키 암호화), 채팅 세션·이력, 사용자 레이어(페르소나·지식) | 완료 |
+| Phase 10 | Hermes 앱(Fly) + 사용자별 Hermes 프로필·키 동기화·프로필 경유 라우팅 | 완료 (배포: `hermes-agent/README.md`) |
 
 미구현/예약된 스키마: `agents`(CRUD API 없음 — `POST /api/tasks`의 `agentId`로만 참조).
 

@@ -113,6 +113,8 @@ export default defineEventHandler(async (event) => {
     metadata: { name, kind, hasKey: !!apiKeyEncrypted, model },
   })
 
+  await syncUserHermesProfileQuietly(user.id)
+
   const full = await prisma.aiProvider.findUniqueOrThrow({ where: { id: saved.id }, include: { modelConfigs: true } })
   return { provider: toPublicProvider(full) }
 })

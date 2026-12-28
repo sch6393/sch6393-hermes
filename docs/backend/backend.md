@@ -25,6 +25,7 @@ prisma/**           스키마·마이그레이션
 | `ai.ts` | `PROVIDER_PRESETS`, `resolveUserAiConfig`(사용자 Provider/기본 모델), `resolveEnvAiConfig`(env 폴백), `resolveAiEndpoint`, `chatCompletion`(OpenAI 호환/Anthropic 호출·타임아웃·재시도·사용량 기록), `isAiConfigured` |
 | `crypto.ts` | `encryptSecret`/`decryptSecret`(AES-256-GCM), `secretHint` — 사용자 AI Provider 키 암호화 |
 | `ai-providers.ts` | `toPublicProvider` — 키를 제외한 Provider DTO |
+| `hermes.ts` | Hermes 앱 관리 API 클라이언트 — 사용자 프로필 생성·키 동기화(`syncUserHermesProfile`), 프로필 경유 라우트(`resolveHermesRoute`), Provider→Hermes slug 매핑 |
 | `layers.ts` | `getEnabledLayersText` — 활성 사용자 레이어를 프롬프트 텍스트로 |
 | `tools.ts` | `TOOL_REGISTRY`(echo · hermes) · `getTool` · `toolCatalogText` |
 | `orchestrator.ts` | `startOrchestratorRun`(계획→Task 등록), `advanceOrchestratorRuns`(결과 분석), `extractJson`/`parsePlan` |
