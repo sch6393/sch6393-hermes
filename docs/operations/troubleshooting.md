@@ -57,6 +57,13 @@
 
 - 로컬 검증용 PGlite는 한 연결을 공유해 prepared statement가 남는다. `DATABASE_URL`에 `pgbouncer=true`를 붙이면 prepared statement를 쓰지 않아 재현되지 않는다. 실제 Supabase에서는 session pooler(5432) 사용으로 해소.
 
+## 11. Fly/Docker 빌드에서 `npm ci` 실패: `Missing: magicast@0.3.5 from lock file`
+
+- **증상**: Depot 빌드의 `RUN npm ci`(node:22-alpine의 npm 10.9.9)가 `package.json과 package-lock.json이 동기화되지 않았다`며 실패.
+- **원인**: `package-lock.json`이 일관되지 않았다 — `@prisma/config@6.19.3 → c12@3.1.0`이 요구하는 `magicast@^0.3.5`가 lock에 없고 루트 `magicast@0.5.5`로 잘못 dedupe됨(`npm ls`에서 `invalid: "^0.3.5"`). 로컬 Windows(이미 설치된 `node_modules`, npm 11.17)에서는 드러나지 않고, `npm ci`처럼 lock을 엄격히 검증할 때만 실패한다.
+- **해결**: npm 10.9.9로 lock 재생성 — `npx -y npm@10.9.9 install --package-lock-only`. 이제 `node_modules/@prisma/config/node_modules/magicast@0.3.5`가 포함되고 `npm ci --dry-run`이 npm 10·11 모두 통과.
+- **예방**: 의존성 추가 후 배포 전에 `npx -y npm@10.9.9 ci --dry-run`으로 확인하거나, Docker 이미지의 npm 버전과 같은 버전으로 lock을 만든다.
+
 ## 관련 문서
 
 - [배포/운영](deployment.md)

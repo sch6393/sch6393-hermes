@@ -16,6 +16,13 @@
 
 ## 미릴리스 (2026-12-28)
 
+### Docker 빌드 `npm ci` 실패 수정 — package-lock 재생성 (2026-12-28)
+
+- **배경**: Fly(Depot) 빌드에서 `npm ci`가 `Missing: magicast@0.3.5 from lock file`로 실패.
+- **원인**: lock이 일관되지 않아 `@prisma/config → c12@3.1.0 → magicast@^0.3.5`가 루트 `magicast@0.5.5`로 잘못 dedupe됨(로컬 npm 11에서는 드러나지 않음, 컨테이너의 npm 10.9.9에서 검증 실패).
+- **구현**: npm 10.9.9로 `package-lock.json` 재생성(중첩 `magicast@0.3.5` 포함). `npm ci --dry-run`이 npm 10·11 모두 통과.
+- **문서**: [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) 항목 11.
+
 ### 문서 체계 정비 — docs 카테고리·인덱스·에이전트 가이드 (2026-12-28)
 
 - **배경**: 코드·운영 지식이 README와 코드에만 흩어져 있었다. jtc-tax-refund와 같은 방식의 문서 체계가 필요했다.
