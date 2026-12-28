@@ -24,6 +24,7 @@
     "nuxt": "^3.21.11"
   },
   "devDependencies": {
+    "@oxc-transform/binding-wasm32-wasi": "^0.143.0",
     "@types/node": "^24.19.5",
     "prisma": "6.19.3",
     "typescript": "~5.9.3",
