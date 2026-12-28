@@ -1,4 +1,4 @@
-app = "sch-aihub"
+app = "sch6393-hermes"
 primary_region = "nrt"
 kill_signal = "SIGINT"
 kill_timeout = 5

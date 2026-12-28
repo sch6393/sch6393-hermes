@@ -6,7 +6,7 @@ Fly.io + Supabase PostgreSQL + Hermes Agent 조합의 AI 통합 관리센터.
 
 | 계층 | 내용 |
 |---|---|
-| Web (Fly `sch-aihub`) | Nuxt 3 Dashboard + Nitro API |
+| Web (Fly `sch6393-hermes`) | Nuxt 3 Dashboard + Nitro API |
 | DB (Supabase) | 컨트롤 플레인 (users, agents, tasks, worker_devices, orchestrator_runs, audit_logs ...) |
 | Auth (Supabase Auth) | 로그인/세션. Nitro가 secret key로 검증, httpOnly 쿠키 보관 |
 | AI (Hermes API Server) | Hermes OpenAI 호환 API(:8642)를 Orchestrator가 호출. 없으면 OpenAI 호환 직접 호출 |
@@ -85,7 +85,7 @@ Supabase Auth 사용자는 Supabase Dashboard → Authentication에서 생성한
 | `WORKER_TOKEN_PEPPER` / `WORKER_REGISTRATION_TOKEN` | Worker 토큰 해시 / 최초 등록 토큰 |
 | `WORKER_OWNER_EMAIL` | Worker 소유자(선택, 비우면 첫 admin) |
 | `AI_PROVIDER` | `hermes` \| `openai` (비우면 HERMES 설정 시 hermes) |
-| `HERMES_API_URL` / `HERMES_API_KEY` | Hermes API Server (예: `http://sch-aihub-hermes.internal:8642`) |
+| `HERMES_API_URL` / `HERMES_API_KEY` | Hermes API Server (예: `http://sch6393-hermes-agent.internal:8642`) |
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` | `AI_PROVIDER=openai`일 때 사용 |
 | `AI_MODEL` / `AI_TIMEOUT_MS` | 모델명 / 요청 타임아웃 |
 | `ORCHESTRATOR_RUNNER_INTERVAL_MS` 등 | runner 주기 조정 (`RUNNERS_DISABLED=true`로 전체 비활성화) |
@@ -103,12 +103,12 @@ npx prisma migrate deploy             # 적용 (DIRECT_URL 사용)
 ## Fly.io 배포
 
 ```powershell
-fly apps create sch-aihub
+fly apps create sch6393-hermes
 fly secrets set DATABASE_URL="..." DIRECT_URL="..." SUPABASE_URL="..." SUPABASE_SECRET_KEY="..." `
   WORKER_TOKEN_PEPPER="..." WORKER_REGISTRATION_TOKEN="..." AI_PROVIDER="hermes" `
-  HERMES_API_URL="http://sch-aihub-hermes.internal:8642" HERMES_API_KEY="..."
+  HERMES_API_URL="http://sch6393-hermes-agent.internal:8642" HERMES_API_KEY="..."
 fly deploy
 fly logs
 ```
 
-Health 확인: `https://sch-aihub.fly.dev/api/health` → `{"status":"ok","database":"connected",...}`
+Health 확인: `https://sch6393-hermes.fly.dev/api/health` → `{"status":"ok","database":"connected",...}`
