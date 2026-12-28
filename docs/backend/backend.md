@@ -22,7 +22,10 @@ prisma/**           스키마·마이그레이션
 | `worker-tokens.ts` | Worker 토큰 생성/해시(`sha256(pepper:token)`), 등록 토큰 비교(timing-safe), `requireWorker`, `isWorkerOnline`(60초), 상수(heartbeat 20s · lease 90s · claim 최대 20s) |
 | `tasks.ts` | `assertUuid`, `claimNextTask`(`FOR UPDATE SKIP LOCKED`), `findTaskForWorker`, `retryBackoffSeconds`, `toWorkerTask` |
 | `lease.ts` | `reapExpiredLeases` — 만료된 lease를 retry/failed로 복구 |
-| `ai.ts` | `resolveAiConfig`(Provider 추상화), `chatCompletion`(타임아웃·재시도·사용량 기록), `isAiConfigured` |
+| `ai.ts` | `PROVIDER_PRESETS`, `resolveUserAiConfig`(사용자 Provider/기본 모델), `resolveEnvAiConfig`(env 폴백), `resolveAiEndpoint`, `chatCompletion`(OpenAI 호환/Anthropic 호출·타임아웃·재시도·사용량 기록), `isAiConfigured` |
+| `crypto.ts` | `encryptSecret`/`decryptSecret`(AES-256-GCM), `secretHint` — 사용자 AI Provider 키 암호화 |
+| `ai-providers.ts` | `toPublicProvider` — 키를 제외한 Provider DTO |
+| `layers.ts` | `getEnabledLayersText` — 활성 사용자 레이어를 프롬프트 텍스트로 |
 | `tools.ts` | `TOOL_REGISTRY`(echo · hermes) · `getTool` · `toolCatalogText` |
 | `orchestrator.ts` | `startOrchestratorRun`(계획→Task 등록), `advanceOrchestratorRuns`(결과 분석), `extractJson`/`parsePlan` |
 | `workflow.ts` | `parseWorkflowDefinition`(검증), `startWorkflowExecution`, `advanceWorkflowExecutions` |
@@ -56,4 +59,4 @@ prisma/**           스키마·마이그레이션
 - [API 엔드포인트](api-endpoints.md)
 - [DB 스키마](backend-database.md)
 - [Worker 프로토콜](worker-protocol.md)
-- [AI Provider](ai-provider.md) · [Orchestrator](orchestrator.md) · [Workflow/Scheduler](workflow-scheduler.md)
+- [AI Provider](ai-provider.md) · [채팅 세션 · 사용자 레이어](chat-layers.md) · [Orchestrator](orchestrator.md) · [Workflow/Scheduler](workflow-scheduler.md)

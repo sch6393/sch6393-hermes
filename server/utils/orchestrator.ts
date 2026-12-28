@@ -17,7 +17,7 @@ export interface OrchestratorPlan {
 const MAX_PLAN_TASKS = 10
 const ACTIVE_TASK_STATUSES = ['pending', 'leased', 'running', 'retry']
 
-function buildPlanSystemPrompt(): string {
+function buildPlanSystemPrompt(layersText: string): string {
   return [
     '당신은 AI Hub의 Main Agent다. 사용자의 자연어 요청을 분석해 작업 계획을 세운다.',
     '',
@@ -29,6 +29,7 @@ function buildPlanSystemPrompt(): string {
     '- 형식: {"summary": "<짧은 요약>", "tasks": [{"title": "<작업 제목>", "executor": "<도구 이름>", "prompt": "<도구에 전달할 입력>", "priority": <0-10 정수>}]}',
     `- tasks는 최대 ${MAX_PLAN_TASKS}개. 단순한 요청이면 1개로 충분하다.`,
     '- 목록에 없는 executor는 사용하지 않는다.',
+    ...(layersText ? ['', layersText] : []),
   ].join('\n')
 }
 
@@ -110,9 +111,10 @@ export async function startOrchestratorRun(user: User, request: string): Promise
   })
 
   try {
+    const layersText = await getEnabledLayersText(user.id)
     const result = await chatCompletion(
       [
-        { role: 'system', content: buildPlanSystemPrompt() },
+        { role: 'system', content: buildPlanSystemPrompt(layersText) },
         { role: 'user', content: `사용자 요청: ${request}` },
       ],
       { userId: user.id },
@@ -209,9 +211,10 @@ export async function advanceOrchestratorRuns(): Promise<number> {
     }))
 
     try {
+      const layersText = await getEnabledLayersText(run.userId)
       const analysis = await chatCompletion(
         [
-          { role: 'system', content: ANALYSIS_SYSTEM_PROMPT },
+          { role: 'system', content: [ANALYSIS_SYSTEM_PROMPT, layersText].filter(Boolean).join('\n\n') },
           { role: 'user', content: `사용자 요청: ${run.request}\n\n실행 결과(JSON):\n${JSON.stringify(results)}\n\n결과를 분석해 최종 보고를 작성하라.` },
         ],
         { userId: run.userId },

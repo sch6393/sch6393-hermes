@@ -33,9 +33,10 @@ sch-hermes/
 │   ├── index.vue                #   대시보드 (상태·Worker·Task)
 │   ├── login.vue                #   매직링크 로그인
 │   ├── auth/callback.vue        #   매직링크 콜백 (토큰 → 세션 쿠키)
+│   ├── chat.vue                 #   AI 채팅 (세션·모델 선택)
 │   ├── orchestrator.vue         #   자연어 요청 → 계획 → 결과
 │   ├── workflows.vue            #   워크플로우·스케줄 관리
-│   └── settings.vue             #   AI Provider 상태·사용량
+│   └── settings.vue             #   AI Provider 관리·사용자 레이어·사용량
 ├── components/AppHeader.vue     # 공통 상단바(내비게이션·사용자·로그아웃)
 ├── composables/useAuth.ts       # 사용자 상태, refresh/login/logout
 ├── middleware/auth.global.ts    # 전역 인증 가드 (/auth/callback 제외)
@@ -49,7 +50,9 @@ sch-hermes/
 │   │   ├── orchestrator/        #   run · runs · runs/:id
 │   │   ├── workflows/           #   목록/생성/상세/실행
 │   │   ├── schedules/           #   목록/생성/토글/삭제
-│   │   └── ai/                  #   status · usage
+│   │   ├── ai/                  #   status · usage · providers (목록/저장/기본 지정/삭제)
+│   │   ├── layers/              #   사용자 레이어 목록/저장/삭제
+│   │   ├── chat/                #   세션 목록/생성/상세/삭제 · 메시지 전송
 │   ├── utils/                   # 서버 공용 로직 (자동 import)
 │   │   ├── prisma.ts            #   PrismaClient 싱글턴
 │   │   ├── supabase.ts          #   Supabase Auth 클라이언트(secret key)
@@ -57,7 +60,10 @@ sch-hermes/
 │   │   ├── worker-tokens.ts     #   Worker 토큰 해시·검증, lease 상수, online 판정
 │   │   ├── tasks.ts             #   claimNextTask(SKIP LOCKED), backoff, UUID 검증
 │   │   ├── lease.ts             #   만료 lease 복구
-│   │   ├── ai.ts                #   Provider 추상화, chatCompletion, 사용량 기록
+│   │   ├── ai.ts                #   Provider 추상화(사용자 설정 우선), chatCompletion, 사용량 기록
+│   │   ├── crypto.ts            #   AI Provider 키 암호화(AES-256-GCM)
+│   │   ├── ai-providers.ts      #   Provider 공개 DTO (키 제외)
+│   │   ├── layers.ts            #   활성 사용자 레이어 → 프롬프트 텍스트
 │   │   ├── tools.ts             #   Tool Registry (echo · hermes)
 │   │   ├── orchestrator.ts      #   계획/분석/진행
 │   │   ├── workflow.ts          #   정의 검증/실행 진행
@@ -69,8 +75,8 @@ sch-hermes/
 │       ├── workflow-runner.ts
 │       └── scheduler.ts
 ├── prisma/
-│   ├── schema.prisma            # 컨트롤 플레인 스키마 (14개 모델)
-│   └── migrations/              #   20261228000000_init, 20261228091500_orchestrator_runs
+│   ├── schema.prisma            # 컨트롤 플레인 스키마 (17개 모델)
+│   └── migrations/              #   20261228000000_init, 20261228091500_orchestrator_runs, 20261228100000_providers_chat_layers
 ├── worker-client/windows/       # Windows PC Worker (Python 3.10+, 표준 라이브러리만)
 │   ├── worker.py
 │   ├── config.example.json
@@ -97,7 +103,7 @@ sch-hermes/
 | DB | Supabase PostgreSQL (Prisma `6.19.3`) | pooler host/리전은 프로젝트별 |
 | Auth | Supabase Auth (`@supabase/supabase-js ^2.121`) | 매직링크, 서버 경유 세션 |
 | Cron | `croner ^11.2.1` | 스케줄러의 cron 계산 |
-| AI | Hermes API Server(OpenAI 호환) 또는 OpenAI 호환 엔드포인트 | `AI_PROVIDER`로 선택 |
+| AI | 사용자별 Provider(OpenAI·Anthropic·DeepSeek·Gemini·Grok 등) / 폴백 Hermes API Server·OpenAI 호환 | `server/utils/ai.ts` |
 | PC Worker | Python 3.10+ 표준 라이브러리 | Playwright 등 추가 의존성 없음 |
 | Cloud | Fly.io (`sch6393-hermes`, nrt), Supabase (eu-west-1) | |
 
@@ -119,13 +125,13 @@ sch-hermes/
 | Phase 2 | Supabase Auth(매직링크), 세션 쿠키, 대시보드 | 완료 |
 | Phase 3 | Worker 프로토콜, Lease 복구, Windows Worker 클라이언트 | 완료 |
 | Phase 4 | Task 관리(생성/상세/이벤트/취소/재시도) | 완료 |
-| Phase 5 | AI Provider 추상화, 재시도, 사용량 기록, 설정 화면 | 완료 (env 기반) |
+| Phase 5 | AI Provider 추상화, 재시도, 사용량 기록, 설정 화면 | 완료 (사용자별 Provider + env 폴백) |
 | Phase 6 | Orchestrator(계획→분배→분석), Tool Registry, 권한 검증 | 완료 |
 | Phase 7 | Workflow 엔진, cron 스케줄러 | 완료 |
 | Phase 8 | 감사 로그, 안정성 | 진행 중 — 백업/복구·성능·보안 검증, Fly 배포·Hermes 앱 기동 남음 |
+| Phase 9 | 사용자별 AI Provider(키 암호화), 채팅 세션·이력, 사용자 레이어(페르소나·지식) | 완료 |
 
-미구현/예약된 스키마: `agents`(CRUD API 없음 — `POST /api/tasks`의 `agentId`로만 참조),
-`ai_providers`/`ai_model_configs`(관리 UI 없음 — 현재 AI 설정은 환경변수 기반).
+미구현/예약된 스키마: `agents`(CRUD API 없음 — `POST /api/tasks`의 `agentId`로만 참조).
 
 ## 관련 문서
 

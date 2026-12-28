@@ -15,7 +15,7 @@
 - **Web/API** — Nuxt 3 (`pages/` + `server/`), Fly.io 앱 `sch6393-hermes` (region `nrt`, 512MB, **1대만**).
 - **DB** — Supabase Postgres(Prisma) 컨트롤 플레인. `DATABASE_URL`/`DIRECT_URL`은 **Session pooler(5432)** + `connection_limit=1` (Transaction pooler 6543은 이 네트워크에서 느려 로그인 멈춤의 원인이었다).
 - **Auth** — Supabase 매직링크. secret key(`sb_secret_...`)는 서버 전용. 첫 로그인 사용자가 admin.
-- **AI** — `AI_PROVIDER=hermes` → Hermes API Server(OpenAI 호환 `/v1/chat/completions`) 또는 `openai` 직접 호출. 설정은 환경변수 기반.
+- **AI** — 로그인 사용자가 `/settings`에서 Provider(OpenAI·Anthropic·DeepSeek·Gemini·Grok 등)와 API 키를 등록(키는 AES-256-GCM 암호화, `AI_KEY_ENCRYPTION_SECRET`)해 모델을 선택. 설정이 없으면 `AI_PROVIDER=hermes`(Hermes API Server) 또는 `openai` 환경변수로 폴백. 채팅 이력(세션)과 사용자 레이어(페르소나·지식)는 `/chat` · `/settings` — [docs/backend/chat-layers.md](../docs/backend/chat-layers.md).
 - **백그라운드 Runner** — `server/plugins/`의 lease-reaper(15s)·orchestrator-runner(3s)·workflow-runner(3s)·scheduler(30s). 프로세스 내 실행 → 머신 2대 이상이면 중복 실행.
 - **Worker** — Windows PC의 `worker-client/windows/worker.py` (Python 표준 라이브러리만, outbound HTTPS pull). executor: `echo`, `hermes`.
 - **문서** — `docs/` 한국어, 카테고리 폴더. 인덱스 [`docs/README.md`](../docs/README.md). 변경 이력 [`VERSION_HISTORY.md`](../VERSION_HISTORY.md) (한국어, 최신순, 버전은 git 태그가 정본).

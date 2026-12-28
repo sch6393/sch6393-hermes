@@ -10,11 +10,12 @@ Hermes(Nous Research 오픈소스 에이전트)를 중심으로, **Fly.io 중앙
                 ├─ Nitro API (인증 · Task · Worker 프로토콜 · Orchestrator · Workflow · Schedule · AI)
                 ├─ 백그라운드 Runner (lease-reaper · orchestrator · workflow · scheduler)
                 ├─ Supabase Auth (매직링크) + Supabase Postgres (Prisma, 컨트롤 플레인)
-                └─ Hermes API Server (OpenAI 호환, AI 추론) 또는 OpenAI 호환 엔드포인트
+                └─ 사용자별 AI Provider(OpenAI·Anthropic·DeepSeek·Gemini·Grok 등) 또는 Hermes API Server
 [Windows PC Worker] ── outbound HTTPS만 ──┘  (heartbeat 20s · claim long-poll 20s · lease 90s)
 ```
 
-- **AI**: `AI_PROVIDER=hermes`(Hermes `/v1/chat/completions`) 또는 `openai`. 설정은 환경변수 기반.
+- **AI**: 로그인 사용자가 `/settings`에서 Provider와 API 키를 등록해 모델을 선택한다(키는 AES-256-GCM 암호화). 설정이 없으면 `AI_PROVIDER=hermes`(Hermes `/v1/chat/completions`) 또는 `openai` 환경변수로 폴백.
+- **채팅 · 레이어**: `/chat`에서 세션별 대화 이력을 보존하고, 사용자별 페르소나·지식 레이어를 켜고 꺼서 프롬프트에 주입한다.
 - **Worker**: PC는 포트를 열지 않는다. 작업은 Hub의 Postgres `tasks`에서 `FOR UPDATE SKIP LOCKED`로 당겨간다.
 - **데이터**: Hub 상태는 Supabase Postgres, Hermes의 세션·메모리·스킬은 Hermes 자체 SQLite (`~/.hermes` / `/opt/data`).
 
@@ -30,7 +31,7 @@ Hermes(Nous Research 오픈소스 에이전트)를 중심으로, **Fly.io 중앙
 | [`docs/backend/api-endpoints.md`](docs/backend/api-endpoints.md) | 전체 API + 인증 방식 + 환경변수 |
 | [`docs/backend/backend-database.md`](docs/backend/backend-database.md) | Prisma 스키마, 마이그레이션, Supabase pooler |
 | [`docs/backend/worker-protocol.md`](docs/backend/worker-protocol.md) | Worker 프로토콜 (토큰·claim·lease·재시도) |
-| [`docs/backend/ai-provider.md`](docs/backend/ai-provider.md) · [`orchestrator.md`](docs/backend/orchestrator.md) · [`workflow-scheduler.md`](docs/backend/workflow-scheduler.md) | AI Provider · 오케스트레이터 · 워크플로우/스케줄러 |
+| [`docs/backend/ai-provider.md`](docs/backend/ai-provider.md) · [`chat-layers.md`](docs/backend/chat-layers.md) · [`orchestrator.md`](docs/backend/orchestrator.md) · [`workflow-scheduler.md`](docs/backend/workflow-scheduler.md) | AI Provider · 채팅 세션/사용자 레이어 · 오케스트레이터 · 워크플로우/스케줄러 |
 | [`docs/auth/login-auth.md`](docs/auth/login-auth.md) | 매직링크 로그인, 세션 쿠키, Supabase Auth 설정 |
 | [`docs/frontend/frontend.md`](docs/frontend/frontend.md) | Nuxt 페이지·컴포넌트·미들웨어 |
 | [`docs/worker/worker-client.md`](docs/worker/worker-client.md) | Windows Worker 클라이언트 |
@@ -61,8 +62,9 @@ npm run dev                   # http://localhost:3000
 | `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | Supabase Auth (secret key는 서버 전용, `sb_secret_...`) |
 | `APP_URL` | 매직링크 redirect 기준 주소 (배포: `https://sch6393-hermes.fly.dev`) |
 | `WORKER_TOKEN_PEPPER` / `WORKER_REGISTRATION_TOKEN` | Worker 토큰 해시 pepper / 최초 등록 토큰 |
-| `AI_PROVIDER` + `HERMES_API_URL`·`HERMES_API_KEY` 또는 `OPENAI_API_KEY` | Orchestrator AI 호출 |
-| `AI_MODEL`, `AI_TIMEOUT_MS`, `*_RUNNER_INTERVAL_MS`, `RUNNERS_DISABLED` 등 | 선택 설정 |
+| `AI_KEY_ENCRYPTION_SECRET` | 사용자 AI Provider API 키 암호화(AES-256-GCM). 비우면 `WORKER_TOKEN_PEPPER` 사용 |
+| `AI_PROVIDER` + `HERMES_API_URL`·`HERMES_API_KEY` 또는 `OPENAI_API_KEY` | AI 폴백 설정 (사용자 Provider가 있으면 그쪽 우선) |
+| `AI_MODEL`, `AI_TIMEOUT_MS`, `AI_MAX_TOKENS`, `*_RUNNER_INTERVAL_MS`, `RUNNERS_DISABLED` 등 | 선택 설정 |
 
 ## 스크립트
 
@@ -79,6 +81,6 @@ npm run dev                   # http://localhost:3000
 
 ## 구현 현황 요약
 
-Phase 1(기반) · 2(인증) · 3(Worker) · 4(Task) · 5(AI Provider) · 6(Orchestrator) · 7(Workflow/Scheduler) 완료,
+Phase 1(기반) · 2(인증) · 3(Worker) · 4(Task) · 5(AI Provider) · 6(Orchestrator) · 7(Workflow/Scheduler) · 9(사용자별 Provider·채팅·레이어) 완료,
 Phase 8(안정화) 진행 중 — 백업/복구·성능·보안 검증, Fly 배포·Hermes 앱 기동이 남아 있다.
 자세한 내용은 [`docs/architecture/project-structure.md`](docs/architecture/project-structure.md)를 본다.

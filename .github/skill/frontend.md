@@ -4,7 +4,7 @@
 
 ## 꼭 기억할 것
 
-- 페이지: `/`(대시보드) · `/login` · `/auth/callback` · `/orchestrator` · `/workflows` · `/settings`.
+- 페이지: `/`(대시보드) · `/login` · `/auth/callback` · `/chat` · `/orchestrator` · `/workflows` · `/settings`.
 - 내비게이션은 `components/AppHeader.vue`의 `links`에 추가.
 - 상태는 `useAuth()`의 `user`(`useState('auth-user')`). 인증 API는 쿠키 기반이라 별도 토큰 처리 없음.
 - 전역 가드 `middleware/auth.global.ts`: `/auth/callback` 통과 → `refresh()` → `/login` 처리 → 미인증 `/login`.

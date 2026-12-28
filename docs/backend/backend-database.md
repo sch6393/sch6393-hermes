@@ -21,8 +21,9 @@ Hermes 자체 SQLite에 있고 이 DB에 들어오지 않는다 ([hermes-integra
 |---|---|
 | `prisma/migrations/20261228000000_init` | 초기 전체 스키마(users, agents, worker_devices, worker_tokens, tasks, task_events, workflows, workflow_executions, schedules, ai_providers, ai_model_configs, ai_usage_logs, audit_logs) |
 | `prisma/migrations/20261228091500_orchestrator_runs` | `orchestrator_runs` 테이블 + `tasks.orchestrator_run_id`(FK `SET NULL`, 인덱스) |
+| `prisma/migrations/20261228100000_providers_chat_layers` | `ai_providers.api_key_encrypted`·`key_hint` 추가 + `chat_sessions`·`chat_messages`·`user_layers` 테이블 |
 
-- 두 마이그레이션 모두 오프라인으로 SQL을 생성해 커밋했다(`prisma migrate diff`는 pooler에서 P1017로 실패 → 수동 작성).
+- 마이그레이션 SQL은 오프라인으로 작성해 커밋했다(`prisma migrate diff`는 pooler에서 P1017로 실패 → 수동 작성).
 - 스키마 변경 시: `schema.prisma` 수정 → 마이그레이션 추가 → `npx prisma migrate deploy` → `npx prisma generate`.
 
 ## Enum
@@ -82,10 +83,19 @@ Hermes 자체 SQLite에 있고 이 DB에 들어오지 않는다 ([hermes-integra
 - `id`, `user_id` FK(CASCADE), `workflow_id?` FK(SET NULL), `name`, `cron_expression`, `timezone` 기본 `Asia/Seoul`, `task_template?` JSONB, `enabled` 기본 true, `next_run_at?`, `last_run_at?`.
 - 인덱스: `(enabled, next_run_at)`. `task_template` = `{ title?, input?, requiredCapabilities?, priority? }`.
 
-### ai_providers / ai_model_configs (예약 — 관리 UI 없음)
-- `ai_providers`: `user_id`, `name`(unique/사용자), `kind`(기본 `openai-compatible`), `base_url?`, `secret_ref?`(키 원문 대신 **환경변수/시크릿 이름**), `enabled`.
+### ai_providers / ai_model_configs
+- `ai_providers`: `user_id`, `name`(unique/사용자), `kind`(기본 `openai-compatible`; `anthropic`은 Messages API), `base_url?`, `secret_ref?`(환경변수/시크릿 이름), `api_key_encrypted?`(AES-256-GCM 암호문), `key_hint?`(끝 4자리), `enabled`.
 - `ai_model_configs`: `provider_id` FK(CASCADE), `model`, `display_name?`, `context_length?`, `is_default`, `input_cost_per_million?`, `output_cost_per_million?`(Decimal 12,6), `enabled`. `(provider_id, model)` unique.
-- 현재 AI Provider 설정은 **환경변수 기반**(`AI_PROVIDER`, `HERMES_API_*`, `OPENAI_*`) — [ai-provider](ai-provider.md).
+- 사용자별 Provider 관리 API(`/api/ai/providers`)가 있으며, 설정이 없으면 환경변수(`AI_PROVIDER`, `HERMES_API_*`, `OPENAI_*`)로 폴백한다 — [ai-provider](ai-provider.md).
+
+### chat_sessions / chat_messages
+- `chat_sessions`: `user_id` FK(CASCADE), `title` 기본 `새 대화`, `created_at`, `updated_at`. 인덱스 `(user_id, updated_at)`.
+- `chat_messages`: `session_id` FK(CASCADE), `role`(`user`|`assistant`), `content`, `provider_name?`, `model?`, `input_tokens?`, `output_tokens?`, `latency_ms?`, `error_message?`. 인덱스 `(session_id, created_at)`.
+- 대화 이력은 세션별로 보존되며 삭제는 세션 단위(CASCADE) — [chat-layers](chat-layers.md).
+
+### user_layers
+- `user_id` FK(CASCADE), `name`(사용자 내 unique, 50자), `content`, `enabled` 기본 true. `(user_id, name)` unique.
+- 활성 레이어는 채팅·오케스트레이터 프롬프트에 주입된다 — [chat-layers](chat-layers.md).
 
 ### ai_usage_logs
 - `id` BIGSERIAL, `user_id?`(SET NULL), `provider_id?`, `model_config_id?`, `task_id?`, `model`, `input_tokens`, `output_tokens`, `cached_tokens`, `cost?` Decimal, `latency_ms?`, `status`(`ok`|`error`), `error_message?`.
@@ -93,19 +103,20 @@ Hermes 자체 SQLite에 있고 이 DB에 들어오지 않는다 ([hermes-integra
 
 ### audit_logs
 - `id` BIGSERIAL, `user_id?`(SET NULL), `actor_type`(`user`|`agent`|`worker`|`system`), `actor_id?`, `action`, `target_type?`, `target_id?`, `metadata` JSONB, `ip_address?`.
-- 기록 예: `orchestrator.run.started|dispatched|completed|failed`, `workflow.created`, `workflow.execution.started|succeeded|failed`, `schedule.created|enabled|disabled|deleted|triggered|failed`.
+- 기록 예: `orchestrator.run.started|dispatched|completed|failed`, `workflow.created`, `workflow.execution.started|succeeded|failed`, `schedule.created|enabled|disabled|deleted|triggered|failed`, `ai.provider.saved|deleted`, `ai.model.default`, `layer.created|updated|deleted`.
 - 인덱스 `(user_id, created_at)`, `(action, created_at)`.
 
 ## 관계 요약
 
 ```
-users 1─n tasks, worker_devices, workflows, workflow_executions, schedules, orchestrator_runs, agents, ai_providers, audit_logs
+users 1─n tasks, worker_devices, workflows, workflow_executions, schedules, orchestrator_runs, agents, ai_providers, chat_sessions, user_layers, audit_logs
 worker_devices 1─n worker_tokens, tasks
 tasks 1─n task_events, ai_usage_logs ; tasks 1─n tasks(parent_task_id)
 workflows 1─n workflow_executions, schedules
 workflow_executions 1─n tasks
 orchestrator_runs 1─n tasks
 ai_providers 1─n ai_model_configs, ai_usage_logs ; ai_model_configs 1─n agents, ai_usage_logs
+chat_sessions 1─n chat_messages
 ```
 
 ## 관련 문서

@@ -54,6 +54,8 @@ model User {
   aiUsageLogs        AiUsageLog[]
   auditLogs          AuditLog[]
   orchestratorRuns   OrchestratorRun[]
+  chatSessions       ChatSession[]
+  userLayers         UserLayer[]
 
   @@map("users")
 }
@@ -257,17 +259,20 @@ model Schedule {
   @@map("schedules")
 }
 
-/// API Key 원문은 저장하지 않는다. secretRef는 Fly Secrets / 환경변수 이름.
+/// 사용자별 AI Provider. API Key는 AES-256-GCM으로 암호화해 저장하고(api_key_encrypted)
+/// API 응답에는 keyHint(끝 4자리)만 노출한다. secretRef는 환경변수 이름(대체용).
 model AiProvider {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  name      String
-  kind      String   @default("openai-compatible")
-  baseUrl   String?  @map("base_url")
-  secretRef String?  @map("secret_ref")
-  enabled   Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  name            String
+  kind            String   @default("openai-compatible")
+  baseUrl         String?  @map("base_url")
+  secretRef       String?  @map("secret_ref")
+  apiKeyEncrypted String?  @map("api_key_encrypted") @db.Text
+  keyHint         String?  @map("key_hint")
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
   user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   modelConfigs AiModelConfig[]
@@ -340,4 +345,54 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+/// 사용자별 채팅 세션. 메시지 이력은 chat_messages에 모두 보존한다.
+model ChatSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String   @default("새 대화")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id           String   @id @default(uuid()) @db.Uuid
+  sessionId    String   @map("session_id") @db.Uuid
+  role         String
+  content      String   @db.Text
+  providerName String?  @map("provider_name")
+  model        String?
+  inputTokens  Int?     @map("input_tokens")
+  outputTokens Int?     @map("output_tokens")
+  latencyMs    Int?     @map("latency_ms")
+  errorMessage String?  @map("error_message") @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("chat_messages")
+}
+
+/// 사용자별 커스텀 레이어(페르소나/지식). enabled인 레이어가 시스템 프롬프트에 주입된다.
+model UserLayer {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  content   String   @db.Text
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+  @@map("user_layers")
 }

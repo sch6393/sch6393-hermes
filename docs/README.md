@@ -13,7 +13,7 @@
 | 폴더 | 내용 | 먼저 읽을 문서 |
 |---|---|---|
 | [`architecture/`](architecture/) | 전체 구조, 저장소 트리, Hermes 연동 설계 | [`project-structure.md`](architecture/project-structure.md) |
-| [`backend/`](backend/) | Nitro API, DB 스키마, 워커 프로토콜, AI Provider, 오케스트레이터, 워크플로우/스케줄러 | [`backend.md`](backend/backend.md) |
+| [`backend/`](backend/) | Nitro API, DB 스키마, 워커 프로토콜, AI Provider, 채팅·레이어, 오케스트레이터, 워크플로우/스케줄러 | [`backend.md`](backend/backend.md) |
 | [`auth/`](auth/) | 매직링크 로그인, 세션 쿠키, Supabase Auth | [`login-auth.md`](auth/login-auth.md) |
 | [`frontend/`](frontend/) | Nuxt 페이지·컴포넌트·인증 미들웨어 | [`frontend.md`](frontend/frontend.md) |
 | [`worker/`](worker/) | Windows PC Worker 클라이언트 | [`worker-client.md`](worker/worker-client.md) |
@@ -34,7 +34,8 @@
 | [`backend/api-endpoints.md`](backend/api-endpoints.md) | 전체 API 엔드포인트, 인증 방식, 오류 형식, 환경변수 |
 | [`backend/backend-database.md`](backend/backend-database.md) | Prisma 스키마(테이블·Enum·관계), 마이그레이션, Supabase pooler 설정 |
 | [`backend/worker-protocol.md`](backend/worker-protocol.md) | Worker 프로토콜 — 토큰, Heartbeat, Claim(`FOR UPDATE SKIP LOCKED`), Lease, 재시도·Backoff |
-| [`backend/ai-provider.md`](backend/ai-provider.md) | AI Provider 추상화(Hermes/OpenAI 호환), 재시도·타임아웃, 사용량 기록 |
+| [`backend/ai-provider.md`](backend/ai-provider.md) | AI Provider 추상화 — 사용자별 Provider(키 암호화)·프리셋, OpenAI 호환/Anthropic 프로토콜, 재시도·타임아웃, 사용량 기록 |
+| [`backend/chat-layers.md`](backend/chat-layers.md) | 채팅 세션·메시지 이력, 사용자 레이어(페르소나·지식) 생성/토글/주입 |
 | [`backend/orchestrator.md`](backend/orchestrator.md) | 자연어 요청 → 계획 → Task 분배 → 결과 분석, Tool Registry와 권한 검증 |
 | [`backend/workflow-scheduler.md`](backend/workflow-scheduler.md) | Workflow 순차 실행 엔진, cron 스케줄러, 백그라운드 Runner 플러그인 |
 

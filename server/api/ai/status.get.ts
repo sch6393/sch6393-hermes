@@ -1,18 +1,21 @@
 export default defineEventHandler(async (event) => {
-  await requireUser(event)
+  const user = await requireUser(event)
 
   try {
-    const config = resolveAiConfig()
+    const endpoint = await resolveAiEndpoint({ userId: user.id })
+    const parsed = new URL(endpoint.baseUrl)
     return {
       configured: true,
-      provider: config.provider,
-      model: config.model,
-      baseUrl: `${new URL(config.baseUrl).protocol}//${new URL(config.baseUrl).host}`,
+      source: endpoint.providerId ? 'user' : 'env',
+      provider: endpoint.provider,
+      model: endpoint.model,
+      baseUrl: `${parsed.protocol}//${parsed.host}`,
     }
   }
   catch (error) {
     return {
       configured: false,
+      source: null,
       provider: process.env.AI_PROVIDER || null,
       model: null,
       baseUrl: null,

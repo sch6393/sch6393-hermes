@@ -16,6 +16,29 @@
 
 ## 미릴리스 (2026-12-28)
 
+### 사용자별 AI Provider · 채팅 세션 · 사용자 레이어 (2026-12-28)
+
+- **배경**: AI 모델을 사용자별로 고르고(DeepSeek·Gemini·Claude·ChatGPT·Grok 등) 각자 API 키로 호출해야 했고,
+  채팅 이력을 세션별로 보존하며 프롬프트를 사용자별로 커스터마이즈(페르소나·지식)할 수 있어야 했다.
+- **구현**:
+  - 스키마: `ai_providers.api_key_encrypted`·`key_hint` 추가, `chat_sessions`·`chat_messages`·`user_layers` 신설
+    (`prisma/migrations/20261228100000_providers_chat_layers`).
+  - `server/utils/ai.ts` 재작성: `PROVIDER_PRESETS`(openai·anthropic·deepseek·gemini·xai·custom), OpenAI 호환/Anthropic Messages 두 프로토콜,
+    `resolveUserAiConfig`(명시 Provider → 사용자 기본 모델 → env 폴백), `chatCompletion`에 `userId`·`providerId`·`model` 추가, 사용 로그에 provider/modelConfig 기록.
+  - `server/utils/crypto.ts`(AES-256-GCM, `AI_KEY_ENCRYPTION_SECRET` 또는 `WORKER_TOKEN_PEPPER`), `ai-providers.ts`(공개 DTO), `layers.ts`(활성 레이어 텍스트).
+  - API: `GET/POST /api/ai/providers`, `POST /api/ai/providers/:id/default`, `DELETE /api/ai/providers/:id`,
+    `GET/POST /api/layers`, `DELETE /api/layers/:id`,
+    `GET/POST /api/chat/sessions`, `GET/DELETE /api/chat/sessions/:id`, `POST /api/chat/sessions/:id/messages`
+    (히스토리 30개 + 활성 레이어 주입 + 토큰/지연 저장 + 첫 메시지 자동 제목).
+  - Orchestrator 계획·분석 프롬프트에 활성 사용자 레이어 주입, 사용자 Provider 사용.
+  - UI: `pages/chat.vue` 신설(세션 목록·모델 선택·전송), `components/AppHeader.vue`에 채팅 메뉴,
+    `pages/settings.vue`를 Provider 관리 + 레이어 편집 + 사용량으로 재작성.
+  - `GET /api/ai/status`에 `source: 'user'|'env'` 추가.
+- **검증**: typecheck·build 통과. PGlite + mock Supabase/AI(OpenAI·Anthropic) E2E 54개 시나리오 통과
+  (프로바이더 생성/수정/삭제·키 비노출·기본 모델 전환·레이어 주입/토글·채팅 이력·Anthropic 헤더/본문·오케스트레이터 연동·사용량 기록).
+- **문서**: [`docs/backend/ai-provider.md`](docs/backend/ai-provider.md) 재작성, [`docs/backend/chat-layers.md`](docs/backend/chat-layers.md) 신설,
+  api-endpoints · backend-database · frontend · project-structure · deployment · docs/README · `.env.example` 갱신.
+
 ### Docker 빌드 `npm ci` 실패 수정 — package-lock 재생성 (2026-12-28)
 
 - **배경**: Fly(Depot) 빌드에서 `npm ci`가 `Missing: magicast@0.3.5 from lock file`로 실패.

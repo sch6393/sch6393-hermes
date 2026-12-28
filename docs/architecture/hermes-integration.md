@@ -50,7 +50,7 @@ Web 앱(`sch6393-hermes`)과 **별도 Fly 앱**으로 공식 이미지를 실행
 
 - `hub.dispatch_task` 등을 MCP 도구로 노출해 Hermes가 직접 Task를 분배하는 구조 (MCP 서버를 Hermes 쪽에 연결).
 - `agents` 테이블의 논리 Agent(Main/Web/PC/Server/Dev)를 Hermes 프로필과 매핑.
-- `ai_providers` / `ai_model_configs` 관리 UI로 Provider 선택·기본 모델 지정(현재는 환경변수 기반).
+- (완료) `ai_providers` / `ai_model_configs` 관리 UI로 Provider 선택·기본 모델 지정 — [AI Provider](../backend/ai-provider.md).
 
 ## 관련 문서
 

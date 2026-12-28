@@ -4,6 +4,7 @@ const route = useRoute()
 
 const links = [
   { to: '/', label: '대시보드' },
+  { to: '/chat', label: '채팅' },
   { to: '/orchestrator', label: '오케스트레이터' },
   { to: '/workflows', label: '워크플로우' },
   { to: '/settings', label: '설정' },

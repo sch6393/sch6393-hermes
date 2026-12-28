@@ -10,7 +10,7 @@
 
 | 대상 | 방법 |
 |---|---|
-| 사용자 API (`/api/tasks`, `/api/orchestrator`, `/api/workflows`, `/api/schedules`, `/api/ai`, `/api/workers`, `/api/auth/me`) | httpOnly 쿠키 `sb-access-token` 또는 `Authorization: Bearer <Supabase access token>` → `requireUser` → `users` 행 upsert |
+| 사용자 API (`/api/tasks`, `/api/orchestrator`, `/api/workflows`, `/api/schedules`, `/api/ai`, `/api/layers`, `/api/chat`, `/api/workers`, `/api/auth/me`) | httpOnly 쿠키 `sb-access-token` 또는 `Authorization: Bearer <Supabase access token>` → `requireUser` → `users` 행 upsert |
 | Worker 프로토콜 (`/api/v1/worker/*`) | `Authorization: Bearer <Worker Token>` → `requireWorker` (해시 조회, 해지·만료 검사) |
 | Worker 등록 (`POST /api/v1/worker/register`) | 본문 `registrationToken` = `WORKER_REGISTRATION_TOKEN` |
 
@@ -96,8 +96,32 @@ Task 생성 시 `input`은 자유 JSON이며 UI가 보내는 형태는 `{ "execu
 
 | Method | Path | 설명 |
 |---|---|---|
-| GET | `/api/ai/status` | `{configured, provider, model, baseUrl(프로토콜//호스트), error?}` — 키 값은 노출하지 않음 |
+| GET | `/api/ai/status` | `{configured, source: 'user'\|'env'\|null, provider, model, baseUrl(프로토콜//호스트)}` — 키 값은 노출하지 않음 |
 | GET | `/api/ai/usage` | 최근 사용 로그 50개(`id`는 문자열) + 요약 `{calls, inputTokens, outputTokens, errors}` |
+| GET | `/api/ai/providers` | `{presets, providers}`. presets = UI 템플릿(openai·anthropic·deepseek·gemini·xai·custom), providers = 내 Provider + 모델 목록(키는 `hasKey`·`keyHint`만) |
+| POST | `/api/ai/providers` | `{id?, name, kind('openai-compatible'\|'anthropic'), baseUrl, apiKey?, model?, makeDefault?}` 생성/수정. 키는 암호화 저장, 수정 시 apiKey 생략하면 기존 키 유지. 이름 중복 409 |
+| POST | `/api/ai/providers/:id/default` | `{model}`을 내 기본 모델로 지정(없으면 모델 추가) |
+| DELETE | `/api/ai/providers/:id` | 삭제 |
+
+## 사용자 레이어 (`/api/layers`) — 사용자 인증
+
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/api/layers` | 내 레이어 목록(생성순) |
+| POST | `/api/layers` | `{id?, name(1-50), content(필수), enabled?}` 생성/수정(토글 포함). 이름 중복 409 |
+| DELETE | `/api/layers/:id` | 삭제 |
+
+활성 레이어는 채팅·오케스트레이터(계획/분석) 시스템 프롬프트에 주입된다 → [chat-layers](chat-layers.md)
+
+## 채팅 (`/api/chat`) — 사용자 인증
+
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/api/chat/sessions` | 내 최근 세션 50개 (`messageCount` 포함) |
+| POST | `/api/chat/sessions` | 새 세션 생성(`title = '새 대화'`) |
+| GET | `/api/chat/sessions/:id` | 세션 + 메시지 전체(시간순, provider/model/tokens 포함) |
+| DELETE | `/api/chat/sessions/:id` | 세션 삭제(메시지 CASCADE) |
+| POST | `/api/chat/sessions/:id/messages` | `{content(1-8000), providerId?, model?}` → 메시지 저장 → AI 호출(히스토리 30개 + 활성 레이어) → 응답 저장 → `{message, session}` |
 
 ## 환경변수
 
@@ -111,10 +135,11 @@ Task 생성 시 `input`은 자유 JSON이며 UI가 보내는 형태는 `{ "execu
 | `WORKER_TOKEN_PEPPER` | 필수 | Worker 토큰 해시 pepper |
 | `WORKER_REGISTRATION_TOKEN` | 필수 | Worker 최초 등록 토큰 |
 | `WORKER_OWNER_EMAIL` | 선택 | 등록 Worker 소유자. 비우면 첫 admin |
-| `AI_PROVIDER` | 선택 | `hermes` \| `openai`. 비우면 HERMES 설정 여부로 결정 |
+| `AI_PROVIDER` | 선택 | `hermes` \| `openai`. 비우면 HERMES 설정 여부로 결정. **사용자 Provider가 우선**이며 env는 폴백 |
 | `HERMES_API_URL` / `HERMES_API_KEY` | 조건부 | Hermes API Server (예: `http://<app>.internal:8642`) |
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` | 조건부 | `AI_PROVIDER=openai`일 때 |
-| `AI_MODEL` / `AI_TIMEOUT_MS` | 선택 | 기본 `hermes-agent`(hermes) / `gpt-4o-mini`(openai) · 60000ms |
+| `AI_MODEL` / `AI_TIMEOUT_MS` / `AI_MAX_TOKENS` | 선택 | 기본 `hermes-agent`(hermes) / `gpt-4o-mini`(openai) · 60000ms · 2048(Anthropic) |
+| `AI_KEY_ENCRYPTION_SECRET` | 선택 | 사용자 AI Provider API 키 암호화(AES-256-GCM). 비우면 `WORKER_TOKEN_PEPPER` 사용. 바꾸면 기존 키 복호화 불가 |
 | `LEASE_REAPER_DISABLED` / `LEASE_REAPER_INTERVAL_MS` | 선택 | lease reaper |
 | `RUNNERS_DISABLED` | 선택 | orchestrator/workflow/scheduler 플러그인 전체 비활성화 |
 | `ORCHESTRATOR_RUNNER_INTERVAL_MS` / `WORKFLOW_RUNNER_INTERVAL_MS` | 선택 | 각 Runner 주기 (기본 3000) |

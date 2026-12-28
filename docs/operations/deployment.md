@@ -34,7 +34,8 @@ npm run dev                   # http://localhost:3000
 | `APP_URL` | 비워 두면 요청 origin 사용 (로컬은 비우기, 배포는 `https://sch6393-hermes.fly.dev`) |
 | `WORKER_TOKEN_PEPPER` | 임의 64자 hex |
 | `WORKER_REGISTRATION_TOKEN` | 임의 토큰 (Worker `config.json`의 `registrationToken`과 동일) |
-| `AI_PROVIDER` / `HERMES_API_URL` / `HERMES_API_KEY` | Hermes 배포 전이면 `AI_PROVIDER=openai` + `OPENAI_API_KEY`로 대체 가능 |
+| `AI_KEY_ENCRYPTION_SECRET` | (선택) 로그인 사용자의 AI Provider API 키 암호화(AES-256-GCM) 키. 비우면 `WORKER_TOKEN_PEPPER`를 사용한다. **한 번 정하면 바꾸지 않는다**(바꾸면 저장된 키 복호화 실패 → 사용자가 다시 입력) |
+| `AI_PROVIDER` / `HERMES_API_URL` / `HERMES_API_KEY` | 사용자별 Provider를 `/settings`에서 등록하면 그 설정이 우선한다. 아래 env는 **폴백**(Hermes 배포 전이면 `AI_PROVIDER=openai` + `OPENAI_API_KEY`) |
 
 pooler host/리전은 Supabase Dashboard → **Connect**에 표시된 실제 값이다. 이 프로젝트는 리전 `eu-west-1` → `aws-0-eu-west-1.pooler.supabase.com`.
 
@@ -66,7 +67,8 @@ fly apps create sch6393-hermes --org <org>
 | `WORKER_TOKEN_PEPPER` | `.env` 값 (로컬과 같게 두면 기존 Worker 재등록 불필요) |
 | `WORKER_REGISTRATION_TOKEN` | `.env` 값 |
 | `APP_URL` | `https://sch6393-hermes.fly.dev` |
-| AI (하나 선택) | `AI_PROVIDER=openai` + `OPENAI_API_KEY` 또는 Hermes 앱 배포 후 `AI_PROVIDER=hermes` + `HERMES_API_URL=http://<hermes-app>.internal:8642` + `HERMES_API_KEY` |
+| `AI_KEY_ENCRYPTION_SECRET` | (권장) 64자 hex. 사용자가 입력한 AI Provider API 키 암호화 키. 생략 시 `WORKER_TOKEN_PEPPER` 사용 |
+| AI 폴백 (하나 선택) | 사용자별 Provider를 `/settings`에서 등록하는 것이 기본. 폴백으로 `AI_PROVIDER=openai` + `OPENAI_API_KEY` 또는 Hermes 앱 배포 후 `AI_PROVIDER=hermes` + `HERMES_API_URL=http://<hermes-app>.internal:8642` + `HERMES_API_KEY` |
 
 - `WORKER_OWNER_EMAIL`(선택)은 비워도 첫 admin에게 Worker가 귀속된다.
 - 확인: `fly secrets list` (이름만 표시). 시크릿 설정 시 머신이 재시작된다.
