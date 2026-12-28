@@ -83,6 +83,11 @@ jobs:
           set -euo pipefail
           flyctl deploy -a "$HERMES_APP" --config hermes-agent/fly.toml --ha=false
 
+      - name: Ensure single machine
+        run: |
+          set -euo pipefail
+          flyctl scale count 1 -a "$HERMES_APP" --yes
+
       - name: Wait for gateway API server (:8642)
         run: |
           set -euo pipefail
