@@ -1,0 +1,53 @@
+name: Delete Hermes Agent app (sch6393-hermes-agent)
+
+# Fly 의 Hermes 앱(+볼륨)을 삭제한다. 오작동 방지를 위해 confirm 입력에 "destroy" 를 넣어야 실행된다.
+# Hermes 를 PC(로컬 게이트웨이 + 터널)로 옮기기로 한 뒤 정리용.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "'destroy' 입력 시 실행"
+        required: true
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      HERMES_APP: sch6393-hermes-agent
+    steps:
+      - name: Check confirmation
+        if: ${{ inputs.confirm != 'destroy' }}
+        run: |
+          echo "::error::confirm 입력이 'destroy' 가 아닙니다. 아무것도 하지 않고 종료합니다."
+          exit 1
+
+      - name: Setup flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Destroy app (volumes included)
+        run: |
+          set -euo pipefail
+          if [ -z "${FLY_API_TOKEN:-}" ]; then
+            echo "::error::저장소 시크릿 FLY_API_TOKEN 이 없습니다."
+            exit 1
+          fi
+          if flyctl apps list --json | jq -e '.[] | select((.Name // .name) == "sch6393-hermes-agent")' >/dev/null; then
+            flyctl apps destroy "$HERMES_APP" -y
+          else
+            echo "app sch6393-hermes-agent 은 이미 없습니다"
+          fi
+
+      - name: Confirm removal
+        run: |
+          set -uo pipefail
+          if flyctl apps list --json | jq -e '.[] | select((.Name // .name) == "sch6393-hermes-agent")' >/dev/null; then
+            echo "::error::삭제 후에도 앱이 목록에 남아 있습니다"
+            exit 1
+          fi
+          echo "sch6393-hermes-agent 삭제 완료"
