@@ -55,23 +55,25 @@ export async function syncUser(authUser: SupabaseUser): Promise<User> {
   const email = authUser.email ?? `${authUser.id}@users.local`
   const name = (authUser.user_metadata?.name ?? authUser.user_metadata?.full_name ?? null) as string | null
 
-  const existing = await prisma.user.findUnique({ where: { id: authUser.id } })
-  if (existing) {
-    return prisma.user.update({
-      where: { id: existing.id },
-      data: { email, ...(name ? { name } : {}) },
-    })
-  }
+  // 단일 쿼리 upsert: 첫 사용자는 admin, 이후는 member (원격 DB 왕복 최소화).
+  const rows = await prisma.$queryRaw<User[]>`
+    INSERT INTO users (id, email, name, role, created_at, updated_at)
+    VALUES (
+      ${authUser.id}::uuid,
+      ${email},
+      ${name},
+      CASE WHEN (SELECT count(*) FROM users) = 0 THEN 'admin' ELSE 'member' END,
+      now(),
+      now()
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      email = EXCLUDED.email,
+      name = COALESCE(${name}::text, users.name),
+      updated_at = now()
+    RETURNING id, email, name, role, created_at AS "createdAt", updated_at AS "updatedAt"
+  `
 
-  const userCount = await prisma.user.count()
-  return prisma.user.create({
-    data: {
-      id: authUser.id,
-      email,
-      name,
-      role: userCount === 0 ? 'admin' : 'member',
-    },
-  })
+  return rows[0]!
 }
 
 export async function requireUser(event: H3Event): Promise<User> {

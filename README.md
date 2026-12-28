@@ -84,7 +84,7 @@ npm run dev                   # http://localhost:3000
 
 | 이름 | 용도 |
 |---|---|
-| `DATABASE_URL` | Supabase Transaction pooler (6543, `?pgbouncer=true&connection_limit=1`) |
+| `DATABASE_URL` | Supabase Session pooler (5432, `?connection_limit=1`). 장기 실행 서버에 적합 (6543 트랜잭션 풀러는 서버리스용) |
 | `DIRECT_URL` | 마이그레이션 전용 Session pooler (5432). 직접 연결은 IPv6 전용이라 사용 불가 |
 | `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | Auth 서버 호출 (secret key는 서버 전용) |
 | `APP_URL` | 매직링크 redirect 기준 주소 (비우면 요청 origin 사용) |

@@ -24,12 +24,11 @@ onMounted(async () => {
 
     const response = await $fetch<{ user: { id: string; email: string; name: string | null; role: string } }>(
       '/api/auth/session',
-      { method: 'POST', body: { accessToken, refreshToken, expiresIn } },
+      { method: 'POST', body: { accessToken, refreshToken, expiresIn }, timeout: 30_000 },
     )
 
     const { user } = useAuth()
     user.value = response.user
-    window.history.replaceState(null, '', window.location.pathname)
     await navigateTo('/')
   }
   catch (error: unknown) {
