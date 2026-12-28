@@ -1,0 +1,40 @@
+name: Fly status (read-only)
+
+# 로컬 flyctl 이 막힌 환경에서 앱·머신·볼륨 상태를 확인하는 읽기 전용 워크플로.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - name: Setup flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Show app / machine / volume status
+        run: |
+          set -uo pipefail
+          if [ -z "${FLY_API_TOKEN:-}" ]; then
+            echo "::error::저장소 시크릿 FLY_API_TOKEN 이 없습니다."
+            exit 1
+          fi
+          for app in sch6393-hermes sch6393-hermes-agent; do
+            echo "==================== $app"
+            echo "--- app"
+            flyctl apps list --json | jq -r --arg app "$app" \
+              '.[] | select((.Name // .name) == $app) | "name=\(.Name // .name) org=\((.Organization // .organization) | (.Slug // .slug)) status=\(.Status // .status)"' || true
+            echo "--- machines"
+            machines=$(flyctl machines list -a "$app" --json || true)
+            echo "$machines" | jq -r '.[] | "id=\(.id // .ID) state=\(.state // .State) region=\(.region // .Region) cpus=\(.config.guest.cpus // .Config.guest.cpus) memory_mb=\(.config.guest.memory_mb // .Config.guest.memory_mb) image=\(.config.image // .Config.image) updated_at=\(.updated_at // .UpdatedAt)"' \
+              || echo "$machines" | head -c 4000
+            echo "--- volumes"
+            volumes=$(flyctl volumes list -a "$app" --json || true)
+            echo "$volumes" | jq -r '.[] | "id=\(.id // .ID) name=\(.name // .Name) size_gb=\(.size_gb // .SizeGB) region=\(.region // .Region) state=\(.state // .State)"' \
+              || echo "$volumes" | head -c 2000
+          done
