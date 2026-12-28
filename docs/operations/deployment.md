@@ -5,7 +5,7 @@
 | 환경 | 실행 위치 | DB / Auth | 비고 |
 |---|---|---|---|
 | 로컬 개발 | `npm run dev` (http://localhost:3000) | Supabase (eu-west-1) | `.env` 사용 |
-| 프로덕션 Web | Fly.io `sch6393-hermes` (region `nrt`, 512MB, 1대) | Supabase (eu-west-1) | `fly secrets` 사용 · GitHub Actions 로 배포 |
+| 프로덕션 Web | Fly.io `sch6393-hermes` (region `nrt`, 256MB, 1대) | Supabase (eu-west-1) | `fly secrets` 사용 · GitHub Actions 로 배포 |
 | Hermes API | Fly.io 별도 앱 `sch6393-hermes-agent` + 볼륨 `/opt/data` | Hermes 자체 SQLite | [hermes-integration](../architecture/hermes-integration.md) · [`hermes-agent/README.md`](../../hermes-agent/README.md) |
 | PC Worker | Windows PC (`worker-client/windows/worker.py`) | — | outbound HTTPS만 |
 
@@ -104,7 +104,7 @@ Hub 앱 시크릿 (`fly secrets set -a sch6393-hermes ...`):
 | env | `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT=3000` |
 | http_service | internal_port 3000, force_https, auto_stop "stop", auto_start, min_machines_running 1 |
 | health check | `GET /api/health` 15초 간격, 5초 타임아웃, grace 10초 |
-| vm | `shared-cpu-1x`, 512MB |
+| vm | `shared-cpu-1x`, 256MB (Fly 비용 절감 — 메모리 부족 시 512MB로 올린다) |
 
 ### 리전·지연 메모
 
@@ -118,7 +118,7 @@ Hermes 에이전트 런타임을 별도 Fly 앱(`sch6393-hermes-agent`)으로 �
 
 1. 저장소 시크릿 등록: `FLY_API_TOKEN`, `HERMES_API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN` (임의의 64자 hex 2개)
 2. Actions → **Deploy Hermes Agent (sch6393-hermes-agent)** → Run workflow
-   - 앱 생성(공개 IP 없음) · 볼륨 `hermes_data`(`nrt`, 5GB → `/opt/data`) · 시크릿 · 이미지 배포
+   - 앱 생성(공개 IP 없음, 머신 1대 `shared-cpu-1x` 512MB) · 볼륨 `hermes_data`(`nrt`, 1GB → `/opt/data`) · 시크릿 · 이미지 배포
    - `flyctl machine exec` 로 게이트웨이 Webapp 관리 API(`:9120`) 활성화:
      `webapp.enabled=true`, `webapp.host=0.0.0.0`, `webapp.port=9120`, `gateway.multiplex_profiles=true` → 재시작
    - Hub 앱 시크릿 설정: `HERMES_API_URL`, `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_SESSION_TOKEN`, `HERMES_API_KEY`

@@ -78,7 +78,7 @@ npm run dev                   # http://localhost:3000
 
 ## 배포 (Fly.io · GitHub Actions)
 
-`fly.toml`은 `app = "sch6393-hermes"`, `primary_region = "nrt"`, 512MB, `/api/health` 체크, 1대 유지로 설정되어 있다.
+`fly.toml`은 `app = "sch6393-hermes"`, `primary_region = "nrt"`, 256MB, `/api/health` 체크, 1대 유지로 설정되어 있다.
 배포는 **GitHub Actions** 로 한다 (이 PC 의 스마트 앱 컨트롤이 서명 없는 `flyctl.exe` 를 막기 때문):
 
 | 워크플로 | 트리거 |

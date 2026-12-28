@@ -46,7 +46,7 @@ AI Hub(`sch6393-hermes`)의 **에이전트 런타임**을 별도 Fly 앱으로 �
 
 워크플로가 멱등하게 처리하는 것:
 1. Fly 앱 `sch6393-hermes-agent` 생성 (Hub 앱과 같은 org)
-2. 볼륨 `hermes_data` 생성 (`nrt`, 5GB) → 컨테이너 `/opt/data`
+2. 볼륨 `hermes_data` 생성 (`nrt`, 1GB — Fly 무료 플랜 한도) → 컨테이너 `/opt/data`
 3. Hermes 앱 시크릿 설정: `API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN`
 4. `flyctl deploy -a sch6393-hermes-agent --config hermes-agent/fly.toml`
 5. 게이트웨이 API 서버(`:8642`) 준비 대기 (`flyctl machine exec` + container 안 `curl /health`)
@@ -102,7 +102,7 @@ AI Hub(`sch6393-hermes`)의 **에이전트 런타임**을 별도 Fly 앱으로 �
 
 ```powershell
 fly apps create sch6393-hermes-agent --org <org>
-fly volumes create hermes_data -a sch6393-hermes-agent -r nrt -s 5
+fly volumes create hermes_data -a sch6393-hermes-agent -r nrt -s 1
 fly secrets set -a sch6393-hermes-agent API_SERVER_KEY=<64-hex> HERMES_DASHBOARD_SESSION_TOKEN=<64-hex>
 fly deploy -a sch6393-hermes-agent -c hermes-agent/fly.toml
 fly ssh console -a sch6393-hermes-agent -C "hermes config set webapp.enabled true"
@@ -122,5 +122,5 @@ fly secrets set -a sch6393-hermes `
 - `hermes` 프로필 생성이 401/403 → `HERMES_DASHBOARD_SESSION_TOKEN` 불일치, 또는 `webapp` 미활성(워크플로 6단계 확인).
 - `/api/hermes/sync` 가 502 → Actions 로그 또는 `flyctl logs -a sch6393-hermes-agent`.
 - API 라우트가 404 `profile_not_served` → 프로필 생성 여부 및 `gateway.multiplex_profiles` 확인.
-- 메모리 부족(OOM) → `flyctl scale vm shared-cpu-1x --memory 2048 -a sch6393-hermes-agent`.
+- 메모리 부족(OOM) → `hermes-agent/fly.toml`의 `memory`를 올리고(512mb → 1gb) 다시 배포한다.
 - 배포 실패 시 워크플로 로그에 `flyctl logs -a sch6393-hermes-agent` 안내가 뜬다.

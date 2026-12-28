@@ -90,7 +90,7 @@ sch-hermes/
 ├── package.json                 # 스크립트·의존성
 ├── tsconfig.json                # .nuxt/tsconfig.json 확장
 ├── Dockerfile                   # node:22-alpine 멀티스테이지 (.output + Prisma 엔진)
-├── fly.toml                     # app=sch6393-hermes, region=nrt, 512MB, /api/health 체크
+├── fly.toml                     # app=sch6393-hermes, region=nrt, 256MB, /api/health 체크
 ├── .env.example                 # 환경변수 템플릿 (.env는 gitignore)
 ├── README.md                    # 프로젝트 진입점
 └── VERSION_HISTORY.md           # 변경 이력 (한국어)

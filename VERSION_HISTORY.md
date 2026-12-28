@@ -16,6 +16,14 @@
 
 ## 미릴리스 (2026-12-28)
 
+### Fly 머신 크기 축소 — Hub 256MB 1대 · Hermes 512MB 1대 (2026-12-28)
+
+- **배경**: Fly 무료 플랜(카드 등록 시 월 $5 사용량) 안에서 두 앱을 돌리기 위해 머신 크기를 낮췄다.
+- **변경**: `fly.toml` Hub `[[vm]] memory` 512mb → **256mb**, `hermes-agent/fly.toml` 1gb → **512mb**.
+  머신은 둘 다 `shared-cpu-1x` 1대(`deploy` 워크플로의 `--ha=false`).
+- **참고**: 256MB Hub는 Nitro 프로덕션 서버에 빠듯할 수 있어 OOM 시 512MB로 되돌린다. Hermes 볼륨은 1GB(Fly 무료 한도).
+- **문서**: `README.md` · `docs/operations/deployment.md` · `docs/architecture/project-structure.md` · `hermes-agent/README.md`.
+
 ### GitHub Actions 배포 워크플로 — 로컬 flyctl 차단 대응 (2026-12-28)
 
 - **배경**: 이 PC 의 Windows 11 **스마트 앱 컨트롤**이 서명 없는 `flyctl.exe` 실행을 막아(`An Application Control policy has blocked this file`) 로컬에서 Fly 배포를 할 수 없었다(항목 1의 oxc 차단과 같은 원인).
