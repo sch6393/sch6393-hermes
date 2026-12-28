@@ -25,7 +25,7 @@
 
 - **문서 동기화** — 소스 → `docs/<카테고리>/<문서>.md`(새 문서면 `docs/README.md` 인덱스) → `README.md` → `VERSION_HISTORY.md`(`## 미릴리스`에만) → `.github/` 허브·폴더. [`rule/documentation.md`](rule/documentation.md).
 - **버전 추측 금지** — `VERSION_HISTORY.md`에 다음 버전 번호를 만들지 않는다. 사용자가 `v*` 태그로 릴리스한다.
-- **커밋/푸시는 요청 시에만** — 메시지는 `feat:|fix:|chore:|docs:` + `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` 트레일러.
+- **커밋/푸시는 요청 시에만, 항상 `main`에 직접** — 별도 브랜치를 만들지 않고 `main`에 커밋 후 `git push origin main`. 메시지는 `feat:|fix:|chore:|docs:` + `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>` 트레일러.
 - **비밀값 금지** — `.env`, `worker-client/windows/config.json`·`state.json` 커밋 금지, 문서·`fly.toml`에 키 하드코딩 금지.
 - **검증** — 코드 변경 후 `npm run typecheck` (필요 시 `npm run build`), Python 변경 후 `py -3 -m py_compile`. 실행하지 않은 검증을 통과했다고 하지 않는다.
 - **작업 범위** — 요청에 필요한 만큼 정확하게. 관련 없는 기존 문제는 건드리지 않되 내 변경이 만든 버그는 고친다.

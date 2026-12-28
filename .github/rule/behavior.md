@@ -16,6 +16,7 @@
 ## 커밋 / 푸시
 
 - 커밋·푸시는 **사용자가 요청하면** 수행한다.
+- **브랜치를 따로 만들지 않는다.** feature/PR 브랜치 없이 **항상 `main`에 직접 커밋하고 `git push origin main`**으로 푸시한다.
 - 커밋 메시지는 Conventional Commits(`feat:`, `fix:`, `chore:`, `docs:`) 형식의 영어 제목 + 상세 본문, 마지막에 트레일러:
   `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
 - 커밋 전에 `git status`로 `.env`·`worker-client/windows/config.json`·`state.json` 등 비밀값 파일이 포함되지 않았는지 확인한다(`.gitignore`로 제외됨).
