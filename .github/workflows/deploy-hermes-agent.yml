@@ -67,7 +67,8 @@ jobs:
           if flyctl volumes list -a "$HERMES_APP" --json | jq -e '.[] | select((.Name // .name) == "hermes_data")' >/dev/null; then
             echo "volume hermes_data already exists"
           else
-            flyctl volumes create hermes_data -a "$HERMES_APP" -r nrt -s 5 --yes
+            # Fly 무료 플랜은 볼륨 1GB 까지만 허용(결제수단 등록 시 확대 가능) → 우선 1GB
+            flyctl volumes create hermes_data -a "$HERMES_APP" -r nrt -s 1 --yes
           fi
 
       - name: Set Hermes app secrets
