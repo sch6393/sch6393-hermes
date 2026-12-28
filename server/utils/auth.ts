@@ -10,7 +10,10 @@ function isProduction() {
   return process.env.NODE_ENV === 'production'
 }
 
-export function setAuthCookies(event: H3Event, session: Session) {
+export function setAuthCookies(
+  event: H3Event,
+  session: Pick<Session, 'access_token' | 'refresh_token'> & { expires_in?: number },
+) {
   setCookie(event, ACCESS_COOKIE, session.access_token, {
     httpOnly: true,
     secure: isProduction(),

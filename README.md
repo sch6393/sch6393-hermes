@@ -18,6 +18,7 @@ Fly.io + Supabase PostgreSQL + Hermes Agent 조합의 AI 통합 관리센터.
 - Nuxt 3 + TypeScript, Prisma + Supabase PostgreSQL, `/api/health`, Dockerfile, `fly.toml` (nrt, 512MB)
 
 ### Phase 2 — 사용자 및 인증
+- **매직링크 로그인**: `POST /api/auth/magic-link` (Supabase `signInWithOtp`, 신규 사용자 자동 생성) → 이메일 링크 → `/auth/callback` → `POST /api/auth/session` 으로 httpOnly 쿠키 세션 설정
 - `POST /api/auth/login|logout|refresh`, `GET /api/auth/me` (Supabase Auth + httpOnly 쿠키)
 - 첫 로그인 사용자 자동 `admin`, 전역 미들웨어 보호, `/login` 페이지
 
@@ -73,7 +74,11 @@ npx prisma migrate deploy
 npm run dev                   # http://localhost:3000
 ```
 
-Supabase Auth 사용자는 Supabase Dashboard → Authentication에서 생성한다. 첫 로그인 사용자가 admin.
+로그인은 **이메일 매직링크** 방식이다 (비밀번호 불필요, 첫 로그인 시 사용자 자동 생성). 설정:
+- Supabase Dashboard → Authentication → **URL Configuration** → Redirect URLs에
+  `http://localhost:3000/auth/callback` (배포 시 `https://sch6393-hermes.fly.dev/auth/callback`) 추가
+- Authentication → Sign In / Providers → **Allow new users to sign up** 가 켜져 있어야 자동 생성됨
+- 첫 로그인 사용자가 admin. 메일 발송은 Supabase 기본 SMTP(시간당 발송 제한 있음) — 운영 시 커스텀 SMTP 권장
 
 ## 주요 환경변수
 
@@ -82,6 +87,7 @@ Supabase Auth 사용자는 Supabase Dashboard → Authentication에서 생성한
 | `DATABASE_URL` | Supabase Transaction pooler (6543, `?pgbouncer=true&connection_limit=1`) |
 | `DIRECT_URL` | 마이그레이션 전용 Session pooler (5432). 직접 연결은 IPv6 전용이라 사용 불가 |
 | `SUPABASE_URL` / `SUPABASE_SECRET_KEY` | Auth 서버 호출 (secret key는 서버 전용) |
+| `APP_URL` | 매직링크 redirect 기준 주소 (비우면 요청 origin 사용) |
 | `WORKER_TOKEN_PEPPER` / `WORKER_REGISTRATION_TOKEN` | Worker 토큰 해시 / 최초 등록 토큰 |
 | `WORKER_OWNER_EMAIL` | Worker 소유자(선택, 비우면 첫 admin) |
 | `AI_PROVIDER` | `hermes` \| `openai` (비우면 HERMES 설정 시 hermes) |
