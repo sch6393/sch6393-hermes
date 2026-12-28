@@ -5,8 +5,8 @@
 | 환경 | 실행 위치 | DB / Auth | 비고 |
 |---|---|---|---|
 | 로컬 개발 | `npm run dev` (http://localhost:3000) | Supabase (eu-west-1) | `.env` 사용 |
-| 프로덕션 Web | Fly.io `sch6393-hermes` (region `nrt`, 512MB, 1대) | Supabase (eu-west-1) | `fly secrets` 사용 |
-| Hermes API (예정) | Fly.io 별도 앱 + 볼륨 `/opt/data` | Hermes 자체 SQLite | [hermes-integration](../architecture/hermes-integration.md) |
+| 프로덕션 Web | Fly.io `sch6393-hermes` (region `nrt`, 512MB, 1대) | Supabase (eu-west-1) | `fly secrets` 사용 · GitHub Actions 로 배포 |
+| Hermes API | Fly.io 별도 앱 `sch6393-hermes-agent` + 볼륨 `/opt/data` | Hermes 자체 SQLite | [hermes-integration](../architecture/hermes-integration.md) · [`hermes-agent/README.md`](../../hermes-agent/README.md) |
 | PC Worker | Windows PC (`worker-client/windows/worker.py`) | — | outbound HTTPS만 |
 
 ## 로컬 실행
@@ -42,22 +42,41 @@ pooler host/리전은 Supabase Dashboard → **Connect**에 표시된 실제 값
 
 ## Fly.io 배포
 
-### 1. flyctl 설치·로그인
+**기본 경로는 GitHub Actions** 다. 이 PC 의 Windows 스마트 앱 컨트롤이 서명 없는 `flyctl.exe` 실행을 막기 때문이다
+(→ [troubleshooting](troubleshooting.md) 항목 참고). 로컬 Node 는 정상이므로 마이그레이션은 로컬에서 실행한다.
+
+### A. GitHub Actions (기본)
+
+| 워크플로 | 트리거 | 하는 일 |
+|---|---|---|
+| [`.github/workflows/deploy-hub.yml`](../../.github/workflows/deploy-hub.yml) | `main` push(앱 코드 경로) · 수동 | Hub 앱 `sch6393-hermes` 배포 (`flyctl deploy --remote-only --ha=false`) |
+| [`.github/workflows/deploy-hermes-agent.yml`](../../.github/workflows/deploy-hermes-agent.yml) | `main` push(`hermes-agent/**`) · 수동 | Hermes 앱 생성·볼륨·시크릿·배포·Webapp 설정 + Hub 연결 시크릿 |
+| [`.github/workflows/hub-secrets.yml`](../../.github/workflows/hub-secrets.yml) | 수동 전용 | 저장소 시크릿에 넣어 둔 Hub 환경변수 값을 Fly 앱 시크릿으로 반영 |
+
+저장소 → **Settings → Secrets and variables → Actions** 에 등록할 시크릿:
+
+| Secret | 값 |
+|---|---|
+| `FLY_API_TOKEN` | **필수.** Fly.io 대시보드(https://fly.io/user/personal_access_tokens)에서 생성한 토큰(값 전체). `fly tokens create org` 로 만든 토큰도 가능(로컬 flyctl 이 되는 환경에서) |
+| `HERMES_API_SERVER_KEY` | Hermes 앱 `API_SERVER_KEY` (임의 64자 hex) |
+| `HERMES_DASHBOARD_SESSION_TOKEN` | Hub ↔ Hermes Webapp 관리 API 토큰 (임의 64자 hex) |
+| Hub 환경변수 (선택) | `hub-secrets.yml` 로 반영할 때만: `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `APP_URL`, `WORKER_TOKEN_PEPPER`, `WORKER_REGISTRATION_TOKEN`, `AI_KEY_ENCRYPTION_SECRET` 등 |
+
+- Actions → **Deploy Hub (sch6393-hermes)** → Run workflow 로 수동 배포할 수 있다. 앱 코드를 push 하면 자동 실행된다.
+- **머신은 1대만** 유지한다(`--ha=false`). Runner(lease-reaper·orchestrator·workflow·scheduler)가 프로세스 내 플러그인이라 2대 이상이면 중복 실행된다. `fly.toml`의 `min_machines_running = 1`이 있어 유휴에도 1대가 계속 켜진다.
+- 마이그레이션은 배포에 포함되지 않는다. 로컬에서 `npx prisma migrate deploy`로 먼저 적용한다.
+- Supabase Auth → URL Configuration → Redirect URLs에 `https://sch6393-hermes.fly.dev/auth/callback` 추가, Site URL도 배포 도메인으로.
+- 배포 확인: `curl https://sch6393-hermes.fly.dev/api/health` → `{"status":"ok","database":"connected",...}`
+
+### B. 로컬 flyctl (다른 PC · WSL · 스마트 앱 컨트롤을 끈 경우)
 
 ```powershell
-iwr https://fly.io/install.ps1 -useb | iex
+iwr https://fly.io/install.ps1 -useb | iex   # PowerShell 5.1 에서는 pwsh 없이 그대로 실행
 fly auth login
+fly deploy --remote-only --ha=false
 ```
 
-### 2. 앱 생성
-
-`fly.toml`은 `app = "sch6393-hermes"`, `primary_region = "nrt"`로 맞춰져 있다.
-
-```powershell
-fly apps create sch6393-hermes --org <org>
-```
-
-### 3. Secrets 설정 (`fly secrets set`)
+Hub 앱 시크릿 (`fly secrets set -a sch6393-hermes ...`):
 
 | Secret | 값 |
 |---|---|
@@ -69,25 +88,12 @@ fly apps create sch6393-hermes --org <org>
 | `WORKER_REGISTRATION_TOKEN` | `.env` 값 |
 | `APP_URL` | `https://sch6393-hermes.fly.dev` |
 | `AI_KEY_ENCRYPTION_SECRET` | (권장) 64자 hex. 사용자가 입력한 AI Provider API 키 암호화 키. 생략 시 `WORKER_TOKEN_PEPPER` 사용 |
-| AI 폴백 (하나 선택) | 사용자별 Provider를 `/settings`에서 등록하는 것이 기본. 폴백으로 `AI_PROVIDER=openai` + `OPENAI_API_KEY` 또는 Hermes 앱 배포 후 `AI_PROVIDER=hermes` + `HERMES_API_URL=http://<hermes-app>.internal:8642` + `HERMES_API_KEY` |
-| Hermes 앱 연결 (선택) | `HERMES_API_URL=http://sch6393-hermes-agent.internal:8642`, `HERMES_DASHBOARD_URL=http://sch6393-hermes-agent.internal:9120`, `HERMES_DASHBOARD_SESSION_TOKEN=<Hermes 앱과 동일>`, `HERMES_API_KEY=<Hermes API_SERVER_KEY>` |
+| AI 폴백 (하나 선택) | 사용자별 Provider를 `/settings`에서 등록하는 것이 기본. 폴백으로 `AI_PROVIDER=openai` + `OPENAI_API_KEY` 또는 `AI_PROVIDER=hermes` + `HERMES_API_URL` + `HERMES_API_KEY` |
+| Hermes 앱 연결 | `HERMES_API_URL=http://sch6393-hermes-agent.internal:8642`, `HERMES_DASHBOARD_URL=http://sch6393-hermes-agent.internal:9120`, `HERMES_DASHBOARD_SESSION_TOKEN=<Hermes 앱과 동일>`, `HERMES_API_KEY=<Hermes API_SERVER_KEY>` |
 
 - `WORKER_OWNER_EMAIL`(선택)은 비워도 첫 admin에게 Worker가 귀속된다.
 - 확인: `fly secrets list` (이름만 표시). 시크릿 설정 시 머신이 재시작된다.
 - **시크릿/키는 `fly.toml`에 쓰지 않는다.**
-
-### 4. 배포·확인
-
-```powershell
-fly deploy
-fly status
-fly logs
-curl https://sch6393-hermes.fly.dev/api/health    # → {"status":"ok","database":"connected",...}
-```
-
-- **머신은 1대만** 유지한다(`fly scale count 1`). Runner(lease-reaper·orchestrator·workflow·scheduler)가 프로세스 내 플러그인이라 2대 이상이면 중복 실행된다. `fly.toml`의 `min_machines_running = 1`이 있어 유휴에도 1대가 계속 켜진다.
-- 마이그레이션은 배포에 포함되지 않는다. 로컬에서 `npx prisma migrate deploy`로 먼저 적용한다.
-- Supabase Auth → URL Configuration → Redirect URLs에 `https://sch6393-hermes.fly.dev/auth/callback` 추가, Site URL도 배포 도메인으로.
 
 ### `fly.toml` 핵심 값
 
@@ -105,17 +111,17 @@ curl https://sch6393-hermes.fly.dev/api/health    # → {"status":"ok","database
 - 현재 Fly `nrt`(도쿄) ↔ Supabase `eu-west-1`(아일랜드)로 거리가 멀어 DB 왕복이 수백 ms 수준이다. 느리면 `primary_region`을 `lhr`/`fra`로 바꿔 재배포하면 된다(DB·도메인 변경 없음).
 - 커스텀 도메인을 붙이면 `fly certs add <도메인>` + DNS 설정 후 그 도메인 기준으로 `APP_URL`과 Supabase Redirect URL을 함께 추가한다.
 
-## Hermes 앱 배포 (선택)
+## Hermes 앱 배포
 
 Hermes 에이전트 런타임을 별도 Fly 앱(`sch6393-hermes-agent`)으로 띄워 Hub 의 AI 호출을 사용자별 Hermes 프로필로 라우팅한다.
-전체 절차·명령은 [`hermes-agent/README.md`](../../hermes-agent/README.md) 에 있다.
+전체 절차는 [`hermes-agent/README.md`](../../hermes-agent/README.md) 에 있다 — **GitHub Actions 워크플로(`deploy-hermes-agent`)가 전부 처리**한다.
 
-요약:
-1. `fly apps create sch6393-hermes-agent --org <org>` + `fly volumes create hermes_data -a sch6393-hermes-agent -r nrt -s 1` (공개 IP는 만들지 않음)
-2. Hermes 앱 시크릿: `API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN`
-3. `fly deploy -a sch6393-hermes-agent -c hermes-agent/fly.toml`
-4. 최초 1회 `fly ssh console` 로 `webapp.enabled=true` / `webapp.host=0.0.0.0` / `webapp.port=9120` 설정 후 재시작
-5. Hub 시크릿: `HERMES_API_URL=http://sch6393-hermes-agent.internal:8642`, `HERMES_DASHBOARD_URL=http://sch6393-hermes-agent.internal:9120`, `HERMES_DASHBOARD_SESSION_TOKEN=<같은 값>`, `HERMES_API_KEY=<API_SERVER_KEY>`
+1. 저장소 시크릿 등록: `FLY_API_TOKEN`, `HERMES_API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN` (임의의 64자 hex 2개)
+2. Actions → **Deploy Hermes Agent (sch6393-hermes-agent)** → Run workflow
+   - 앱 생성(공개 IP 없음) · 볼륨 `hermes_data`(`nrt`, 5GB → `/opt/data`) · 시크릿 · 이미지 배포
+   - `flyctl machine exec` 로 게이트웨이 Webapp 관리 API(`:9120`) 활성화:
+     `webapp.enabled=true`, `webapp.host=0.0.0.0`, `webapp.port=9120`, `gateway.multiplex_profiles=true` → 재시작
+   - Hub 앱 시크릿 설정: `HERMES_API_URL`, `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_SESSION_TOKEN`, `HERMES_API_KEY`
 
 - 사용자별 프로필 생성·키 동기화는 Hub 가 Webapp 관리 API(`:9120`)로 자동 수행한다 (`/settings` → "지금 동기화").
 - `HERMES_ROUTE_DISABLED=true` 로 라우팅만 끌 수 있고, `HERMES_SYNC_DISABLED=true` 로 동기화 자체를 끌 수 있다.

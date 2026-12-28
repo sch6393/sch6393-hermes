@@ -27,7 +27,7 @@ primary_region = "nrt"
     path = "/health"
     interval = "30s"
     timeout = "5s"
-    grace_period = "30s"
+    grace_period = "90s"
 
 [[vm]]
   size = "shared-cpu-1x"

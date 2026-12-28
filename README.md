@@ -76,13 +76,22 @@ npm run dev                   # http://localhost:3000
 | `npm run db:deploy` (`prisma migrate deploy`) | 마이그레이션 적용 |
 | `npm run db:migrate` / `db:generate` / `db:validate` | 마이그레이션 생성 / 클라이언트 생성 / 스키마 검증 |
 
-## 배포 (Fly.io)
+## 배포 (Fly.io · GitHub Actions)
 
 `fly.toml`은 `app = "sch6393-hermes"`, `primary_region = "nrt"`, 512MB, `/api/health` 체크, 1대 유지로 설정되어 있다.
-시크릿·배포 절차는 [`docs/operations/deployment.md`](docs/operations/deployment.md) 참고.
+배포는 **GitHub Actions** 로 한다 (이 PC 의 스마트 앱 컨트롤이 서명 없는 `flyctl.exe` 를 막기 때문):
+
+| 워크플로 | 트리거 |
+|---|---|
+| `.github/workflows/deploy-hub.yml` | `main` push(앱 코드) · 수동 → Hub 앱 배포 |
+| `.github/workflows/deploy-hermes-agent.yml` | `main` push(`hermes-agent/**`) · 수동 → Hermes 앱 생성·배포·Webapp 설정 + Hub 연결 |
+| `.github/workflows/hub-secrets.yml` | 수동 → 저장소 시크릿 값을 Hub Fly 시크릿으로 반영 |
+
+저장소 시크릿에 `FLY_API_TOKEN`(+ Hermes 배포 시 `HERMES_API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN`)을 등록한다.
+절차는 [`docs/operations/deployment.md`](docs/operations/deployment.md) · [`hermes-agent/README.md`](hermes-agent/README.md) 참고.
 
 ## 구현 현황 요약
 
 Phase 1(기반) · 2(인증) · 3(Worker) · 4(Task) · 5(AI Provider) · 6(Orchestrator) · 7(Workflow/Scheduler) · 9(사용자별 Provider·채팅·레이어) · 10(Hermes 앱·사용자별 프로필) 완료,
-Phase 8(안정화) 진행 중 — 백업/복구·성능·보안 검증, Fly 배포·Hermes 앱 기동이 남아 있다.
+Phase 8(안정화) 진행 중 — 백업/복구·성능·보안 검증이 남아 있다.
 자세한 내용은 [`docs/architecture/project-structure.md`](docs/architecture/project-structure.md)를 본다.

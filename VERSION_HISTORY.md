@@ -16,6 +16,17 @@
 
 ## 미릴리스 (2026-12-28)
 
+### GitHub Actions 배포 워크플로 — 로컬 flyctl 차단 대응 (2026-12-28)
+
+- **배경**: 이 PC 의 Windows 11 **스마트 앱 컨트롤**이 서명 없는 `flyctl.exe` 실행을 막아(`An Application Control policy has blocked this file`) 로컬에서 Fly 배포를 할 수 없었다(항목 1의 oxc 차단과 같은 원인).
+- **구현**: Fly 배포를 GitHub Actions 로 옮겼다.
+  - `.github/workflows/deploy-hub.yml` — `main` push(앱 코드 경로) · 수동 → Hub 앱(`sch6393-hermes`) 배포 (`flyctl deploy --remote-only --ha=false`).
+  - `.github/workflows/deploy-hermes-agent.yml` — `main` push(`hermes-agent/**`) · 수동 → Hermes 앱 생성·볼륨(`hermes_data` 5GB)·시크릿·이미지 배포, `flyctl machine exec` 로 게이트웨이 Webapp 설정(`webapp.enabled/host/port`, `gateway.multiplex_profiles`) 후 재시작, `:8642`/`:9120` 준비 대기, Hub 연결 시크릿 설정.
+  - `.github/workflows/hub-secrets.yml` — 수동 전용, 저장소 시크릿에 넣은 Hub 환경변수 값을 Fly 앱 시크릿으로 반영.
+  - `hermes-agent/fly.toml` health check `grace_period` 30s → 90s.
+- **검증**: 워크플로 YAML 파싱 + 13개 `run` 스크립트 `bash -n` 통과. 실제 실행은 저장소 시크릿(`FLY_API_TOKEN`, `HERMES_API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN`) 등록 후 사용자가 트리거한다.
+- **문서**: [`docs/operations/deployment.md`](docs/operations/deployment.md)("Fly.io 배포 → A. GitHub Actions"), [`docs/operations/troubleshooting.md`](docs/operations/troubleshooting.md) 항목 12, [`hermes-agent/README.md`](hermes-agent/README.md) 재작성, `README.md` · `.github/copilot-instructions.md` · `.github/rule/behavior.md` 배포 규칙 추가.
+
 ### Hermes 에이전트 앱 + 사용자별 프로필·키 동기화·라우팅 (2026-12-28)
 
 - **배경**: Fly에 Hermes 에이전트 앱을 추가로 배포하고, 웹 대시보드에서 사용자가 등록한 AI Provider 키를

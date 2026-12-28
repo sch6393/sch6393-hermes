@@ -64,6 +64,13 @@
 - **해결**: npm 10.9.9로 lock 재생성 — `npx -y npm@10.9.9 install --package-lock-only`. 이제 `node_modules/@prisma/config/node_modules/magicast@0.3.5`가 포함되고 `npm ci --dry-run`이 npm 10·11 모두 통과.
 - **예방**: 의존성 추가 후 배포 전에 `npx -y npm@10.9.9 ci --dry-run`으로 확인하거나, Docker 이미지의 npm 버전과 같은 버전으로 lock을 만든다.
 
+## 12. `flyctl` 실행 시 `An Application Control policy has blocked this file` (Windows 스마트 앱 컨트롤)
+
+- **증상**: `flyctl --help` 등 모든 flyctl 명령이 `Program 'flyctl.exe' failed to run: An Application Control policy has blocked this file`로 실패.
+- **원인**: Windows 11 **스마트 앱 컨트롤(Smart App Control)** 이 켜져 있고(`HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy\VerifiedAndReputablePolicyState = 1`), `flyctl.exe`가 **디지털 서명 없음**(`Get-AuthenticodeSignature` → `NotSigned`)이라 실행이 차단된다. 항목 1의 oxc 네이티브 바이너리 차단과 같은 원인이다. 스마트 앱 컨트롤에는 파일별 허용 목록이 없다.
+- **해결**: 배포를 **GitHub Actions** 로 옮긴다 — [deployment](deployment.md) 의 "Fly.io 배포 → A. GitHub Actions". (스마트 앱 컨트롤을 끄면 flyctl이 동작하지만, 다시 켜려면 Windows 초기화가 필요해 비권장.)
+- **참고**: `/user/personal_access_tokens` 등 Fly API 토큰은 `FlyV1 ` 접두사를 포함해 그대로 저장한다. 만료된 토큰은 Machines API에서 `401 unauthorized: token expired`로 드러난다.
+
 ## 관련 문서
 
 - [배포/운영](deployment.md)

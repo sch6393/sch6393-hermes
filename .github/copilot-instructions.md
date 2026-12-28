@@ -17,6 +17,7 @@
 - **Auth** — Supabase 매직링크. secret key(`sb_secret_...`)는 서버 전용. 첫 로그인 사용자가 admin.
 - **AI** — 로그인 사용자가 `/settings`에서 Provider(OpenAI·Anthropic·DeepSeek·Gemini·Grok·OpenRouter 등)와 API 키를 등록(키는 AES-256-GCM 암호화, `AI_KEY_ENCRYPTION_SECRET`)해 모델을 선택. **Hermes 앱**(`hermes-agent/fly.toml`, 별도 Fly 앱 `sch6393-hermes-agent`)이 구성되면 사용자별 Hermes 프로필로 키를 동기화하고(`HERMES_DASHBOARD_SESSION_TOKEN`), 호출을 `{HERMES_API_URL}/p/<profile>/v1` 로 라우팅(실패 시 직접 호출 폴백). 채팅 이력(세션)과 사용자 레이어(페르소나·지식)는 `/chat` · `/settings` — [docs/architecture/hermes-integration.md](../docs/architecture/hermes-integration.md) · [docs/backend/chat-layers.md](../docs/backend/chat-layers.md).
 - **백그라운드 Runner** — `server/plugins/`의 lease-reaper(15s)·orchestrator-runner(3s)·workflow-runner(3s)·scheduler(30s). 프로세스 내 실행 → 머신 2대 이상이면 중복 실행.
+- **배포** — GitHub Actions(`.github/workflows/deploy-hub.yml`·`deploy-hermes-agent.yml`·`hub-secrets.yml`). 이 PC 는 스마트 앱 컨트롤이 `flyctl.exe` 를 막으므로 로컬 flyctl 대신 Actions 를 쓴다. 마이그레이션만 로컬 `npx prisma migrate deploy`.
 - **Worker** — Windows PC의 `worker-client/windows/worker.py` (Python 표준 라이브러리만, outbound HTTPS pull). executor: `echo`, `hermes`.
 - **문서** — `docs/` 한국어, 카테고리 폴더. 인덱스 [`docs/README.md`](../docs/README.md). 변경 이력 [`VERSION_HISTORY.md`](../VERSION_HISTORY.md) (한국어, 최신순, 버전은 git 태그가 정본).
 - **트러블슈팅 요약** — Windows Smart App Control이 oxc 네이티브 바이너리를 차단 → `@oxc-transform/binding-wasm32-wasi` devDependency로 폴백; pooler 리전(`eu-west-1`)·직접 연결 IPv6 전용 → [docs/operations/troubleshooting.md](../docs/operations/troubleshooting.md).

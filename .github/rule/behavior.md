@@ -21,6 +21,13 @@
   `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
 - 커밋 전에 `git status`로 `.env`·`worker-client/windows/config.json`·`state.json` 등 비밀값 파일이 포함되지 않았는지 확인한다(`.gitignore`로 제외됨).
 
+## 배포
+
+- **Fly 배포는 GitHub Actions 로 한다** (`.github/workflows/deploy-hub.yml`, `deploy-hermes-agent.yml`, `hub-secrets.yml`).
+  이 PC 는 스마트 앱 컨트롤이 서명 없는 `flyctl.exe` 를 막으므로 로컬 `flyctl` 을 전제로 안내하지 않는다.
+- `main` 에 앱 코드를 push 하면 Hub 배포가 자동 실행된다(문서·`hermes-agent/**` 만 바뀌면 Hub 배포는 건너뜀).
+- 마이그레이션은 Actions 가 아니라 로컬 `npx prisma migrate deploy` 로 먼저 적용한다.
+
 ## 비밀값
 
 - 환경변수·Secret을 코드·`fly.toml`·문서에 하드코딩하지 않는다(문서에는 변수 이름과 예시만).

@@ -1,0 +1,139 @@
+name: Deploy Hermes Agent (sch6393-hermes-agent)
+
+# Hermes 에이전트 앱(별도 Fly 앱, 내부 전용)을 배포하고 게이트웨이 Webapp(관리 REST API)을 켠 뒤
+# Hub 앱이 그 앱을 바라보도록 시크릿을 설정한다. flyctl 은 이 러너에서만 실행한다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'hermes-agent/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hermes-agent
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      HERMES_API_SERVER_KEY: ${{ secrets.HERMES_API_SERVER_KEY }}
+      HERMES_DASHBOARD_SESSION_TOKEN: ${{ secrets.HERMES_DASHBOARD_SESSION_TOKEN }}
+      HERMES_APP: sch6393-hermes-agent
+      HUB_APP: sch6393-hermes
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check repository secrets
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in FLY_API_TOKEN HERMES_API_SERVER_KEY HERMES_DASHBOARD_SESSION_TOKEN; do
+            value=$(printenv "$name" || true)
+            if [ -z "$value" ]; then
+              echo "::error::저장소 시크릿 $name 이 없습니다 (Settings → Secrets and variables → Actions)."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Setup flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Ensure app exists
+        run: |
+          set -euo pipefail
+          apps=$(flyctl apps list --json)
+          if echo "$apps" | jq -e --arg app "$HERMES_APP" '.[] | select((.Name // .name) == $app)' >/dev/null; then
+            echo "app $HERMES_APP already exists"
+            exit 0
+          fi
+          org=$(echo "$apps" | jq -r --arg hub "$HUB_APP" \
+            '[.[] | select((.Name // .name) == $hub) | ((.Organization // .organization) | (.Slug // .slug // empty))] | first // empty')
+          if [ -n "$org" ]; then
+            flyctl apps create "$HERMES_APP" --org "$org"
+          else
+            flyctl apps create "$HERMES_APP"
+          fi
+
+      - name: Ensure volume exists
+        run: |
+          set -euo pipefail
+          if flyctl volumes list -a "$HERMES_APP" --json | jq -e '.[] | select((.Name // .name) == "hermes_data")' >/dev/null; then
+            echo "volume hermes_data already exists"
+          else
+            flyctl volumes create hermes_data -a "$HERMES_APP" -r nrt -s 5 --yes
+          fi
+
+      - name: Set Hermes app secrets
+        run: |
+          set -euo pipefail
+          flyctl secrets set -a "$HERMES_APP" --stage \
+            API_SERVER_KEY="$HERMES_API_SERVER_KEY" \
+            HERMES_DASHBOARD_SESSION_TOKEN="$HERMES_DASHBOARD_SESSION_TOKEN"
+
+      - name: Deploy Hermes agent
+        run: |
+          set -euo pipefail
+          flyctl deploy -a "$HERMES_APP" --config hermes-agent/fly.toml --ha=false
+
+      - name: Wait for gateway API server (:8642)
+        run: |
+          set -euo pipefail
+          machine_id=""
+          for _ in $(seq 1 24); do
+            machine_id=$(flyctl machines list -a "$HERMES_APP" --json | jq -r '.[0] | (.id // .ID // empty)')
+            if [ -n "$machine_id" ]; then
+              out=$(flyctl machine exec -a "$HERMES_APP" "$machine_id" "/usr/bin/curl -fsS -m 5 http://127.0.0.1:8642/health" 2>&1 || true)
+              if echo "$out" | grep -q '"status"'; then
+                echo "gateway ready on machine $machine_id"
+                echo "HERMES_MACHINE_ID=$machine_id" >> "$GITHUB_ENV"
+                exit 0
+              fi
+            fi
+            sleep 10
+          done
+          echo "::error::Hermes gateway API server(:8642) 가 준비되지 않았습니다. flyctl logs -a $HERMES_APP 를 확인하세요."
+          exit 1
+
+      - name: Enable gateway Webapp (management REST API :9120)
+        run: |
+          set -euo pipefail
+          for setting in \
+            "webapp.enabled true" \
+            "webapp.host 0.0.0.0" \
+            "webapp.port 9120" \
+            "gateway.multiplex_profiles true"; do
+            echo "hermes config set $setting"
+            flyctl machine exec -a "$HERMES_APP" "$HERMES_MACHINE_ID" "/opt/hermes/bin/hermes config set $setting" || true
+          done
+          flyctl apps restart "$HERMES_APP"
+
+      - name: Wait for Webapp management API (:9120)
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 24); do
+            out=$(flyctl machine exec -a "$HERMES_APP" "$HERMES_MACHINE_ID" \
+              "/usr/bin/curl -fsS -m 5 -o /dev/null -w %{http_code} http://127.0.0.1:9120/api/status" 2>&1 || true)
+            if echo "$out" | grep -q '200'; then
+              echo "Hermes Webapp ready on :9120"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Hermes Webapp(:9120) 이 준비되지 않았습니다. flyctl logs -a $HERMES_APP 를 확인하세요."
+          exit 1
+
+      - name: Point Hub at Hermes app
+        run: |
+          set -euo pipefail
+          flyctl secrets set -a "$HUB_APP" \
+            HERMES_API_URL="http://${HERMES_APP}.internal:8642" \
+            HERMES_DASHBOARD_URL="http://${HERMES_APP}.internal:9120" \
+            HERMES_DASHBOARD_SESSION_TOKEN="$HERMES_DASHBOARD_SESSION_TOKEN" \
+            HERMES_API_KEY="$HERMES_API_SERVER_KEY"

@@ -85,7 +85,7 @@ sch-hermes/
 │   ├── config.example.json
 │   └── README.md
 ├── docs/                        # 이 문서 폴더 (docs/README.md = 인덱스)
-├── .github/                     # 에이전트 가이드 (rule · workflow · skill · role + hub)
+├── .github/                     # 에이전트 가이드 (rule · workflow · skill · role + hub) · workflows/ (배포 Actions)
 ├── nuxt.config.ts               # Nuxt 설정 (compatibilityDate, strict TS, devtools off)
 ├── package.json                 # 스크립트·의존성
 ├── tsconfig.json                # .nuxt/tsconfig.json 확장

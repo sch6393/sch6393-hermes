@@ -1,0 +1,53 @@
+name: Deploy Hub (sch6393-hermes)
+
+# main 에 앱 코드가 push 되면 Hub 앱을 배포한다. 문서·hermes-agent 변경만으로는 배포하지 않는다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app.vue'
+      - 'pages/**'
+      - 'components/**'
+      - 'composables/**'
+      - 'middleware/**'
+      - 'server/**'
+      - 'prisma/schema.prisma'
+      - 'nuxt.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'Dockerfile'
+      - 'fly.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hub
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      HUB_APP: sch6393-hermes
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check FLY_API_TOKEN
+        run: |
+          set -euo pipefail
+          if [ -z "${FLY_API_TOKEN:-}" ]; then
+            echo "::error::저장소 시크릿 FLY_API_TOKEN 이 없습니다 (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Setup flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy Hub
+        run: |
+          set -euo pipefail
+          flyctl deploy --remote-only --ha=false --config fly.toml -a "$HUB_APP"
