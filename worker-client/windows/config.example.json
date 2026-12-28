@@ -1,0 +1,7 @@
+{
+  "baseUrl": "https://sch-aihub.fly.dev",
+  "registrationToken": "<WORKER_REGISTRATION_TOKEN 값과 동일>",
+  "name": "my-windows-pc",
+  "capabilities": ["echo", "hermes"],
+  "hermes_command": ["hermes", "chat", "-q"]
+}

@@ -1,0 +1,22 @@
+# Nuxt
+node_modules
+.nuxt
+.output
+.data
+dist
+.nitro
+.cache
+.output
+.env
+.env.*
+!.env.example
+
+# Prisma / logs / OS
+logs
+*.log
+.DS_Store
+Thumbs.db
+
+# Windows worker client local secrets
+worker-client/windows/config.json
+worker-client/windows/state.json

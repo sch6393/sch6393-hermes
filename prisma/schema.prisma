@@ -1,0 +1,343 @@
+// AI Hub control-plane schema (Supabase PostgreSQL).
+// Hermes Agent keeps its own state in SQLite (~/.hermes / /opt/data);
+// this database stores Hub-owned state: users, agents, tasks, workers, audit.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum TaskStatus {
+  pending
+  leased
+  running
+  retry
+  succeeded
+  failed
+  cancelled
+
+  @@map("task_status")
+}
+
+enum WorkflowExecutionStatus {
+  pending
+  running
+  succeeded
+  failed
+  cancelled
+
+  @@map("workflow_execution_status")
+}
+
+/// id는 Supabase auth.users.id와 동일한 UUID (Phase 2에서 Auth 연결).
+model User {
+  id        String   @id @db.Uuid
+  email     String   @unique
+  name      String?
+  role      String   @default("member")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  agents             Agent[]
+  workerDevices      WorkerDevice[]
+  tasks              Task[]
+  workflows          Workflow[]
+  workflowExecutions WorkflowExecution[]
+  schedules          Schedule[]
+  aiProviders        AiProvider[]
+  aiUsageLogs        AiUsageLog[]
+  auditLogs          AuditLog[]
+  orchestratorRuns   OrchestratorRun[]
+
+  @@map("users")
+}
+
+/// 자연어 요청 → AI 계획 → Task 분배 → 결과 분석까지의 1회 오케스트레이션 실행.
+model OrchestratorRun {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  request      String   @db.Text
+  status       String   @default("planning")
+  plan         Json?
+  response     String?  @db.Text
+  errorMessage String?  @map("error_message") @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("orchestrator_runs")
+}
+
+/// 논리 Agent (Main / Web / PC / Server / Dev). 실제 Worker 장치와 분리한다.
+model Agent {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  name          String
+  kind          String   @default("main")
+  description   String?
+  systemPrompt  String?  @map("system_prompt") @db.Text
+  allowedTools  Json?    @map("allowed_tools")
+  modelConfigId String?  @map("model_config_id") @db.Uuid
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  modelConfig AiModelConfig? @relation(fields: [modelConfigId], references: [id], onDelete: SetNull)
+  tasks       Task[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("agents")
+}
+
+/// 실제 실행 장치 (Windows PC 등).
+model WorkerDevice {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  name            String
+  hostname        String?
+  os              String?
+  arch            String?
+  capabilities    String[]  @default([])
+  hermesVersion   String?   @map("hermes_version")
+  lastHeartbeatAt DateTime? @map("last_heartbeat_at")
+  revokedAt       DateTime? @map("revoked_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens WorkerToken[]
+  tasks  Task[]
+
+  @@unique([userId, name])
+  @@index([lastHeartbeatAt])
+  @@map("worker_devices")
+}
+
+/// Worker 인증 토큰. 원문은 저장하지 않고 해시만 보관한다.
+model WorkerToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  deviceId    String    @map("device_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  tokenPrefix String?   @map("token_prefix")
+  expiresAt   DateTime? @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+  lastUsedAt  DateTime? @map("last_used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  device WorkerDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId])
+  @@map("worker_tokens")
+}
+
+model Task {
+  id                   String     @id @default(uuid()) @db.Uuid
+  userId               String     @map("user_id") @db.Uuid
+  agentId              String?    @map("agent_id") @db.Uuid
+  workerDeviceId       String?    @map("worker_device_id") @db.Uuid
+  workflowExecutionId  String?    @map("workflow_execution_id") @db.Uuid
+  orchestratorRunId    String?    @map("orchestrator_run_id") @db.Uuid
+  parentTaskId         String?    @map("parent_task_id") @db.Uuid
+  title                String
+  input                Json
+  status               TaskStatus @default(pending)
+  requiredCapabilities String[]   @default([]) @map("required_capabilities")
+  priority             Int        @default(0)
+  attempt              Int        @default(0)
+  maxAttempts          Int        @default(3) @map("max_attempts")
+  idempotencyKey       String?    @unique @map("idempotency_key")
+  scheduledAt          DateTime?  @map("scheduled_at")
+  leaseExpiresAt       DateTime?  @map("lease_expires_at")
+  startedAt            DateTime?  @map("started_at")
+  finishedAt           DateTime?  @map("finished_at")
+  result               Json?
+  errorMessage         String?    @map("error_message") @db.Text
+  createdAt            DateTime   @default(now()) @map("created_at")
+  updatedAt            DateTime   @updatedAt @map("updated_at")
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agent             Agent?             @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  workerDevice      WorkerDevice?      @relation(fields: [workerDeviceId], references: [id], onDelete: SetNull)
+  workflowExecution WorkflowExecution? @relation(fields: [workflowExecutionId], references: [id], onDelete: SetNull)
+  orchestratorRun   OrchestratorRun?   @relation(fields: [orchestratorRunId], references: [id], onDelete: SetNull)
+  parentTask        Task?              @relation("TaskHierarchy", fields: [parentTaskId], references: [id], onDelete: SetNull)
+  childTasks        Task[]             @relation("TaskHierarchy")
+  events            TaskEvent[]
+  aiUsageLogs       AiUsageLog[]
+
+  @@index([status, priority, createdAt])
+  @@index([status, leaseExpiresAt])
+  @@index([userId, createdAt])
+  @@index([orchestratorRunId])
+  @@map("tasks")
+}
+
+model TaskEvent {
+  id        BigInt   @id @default(autoincrement())
+  taskId    String   @map("task_id") @db.Uuid
+  type      String
+  message   String?  @db.Text
+  data      Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@map("task_events")
+}
+
+model Workflow {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String
+  description String?
+  definition  Json
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  executions WorkflowExecution[]
+  schedules  Schedule[]
+
+  @@unique([userId, name])
+  @@map("workflows")
+}
+
+model WorkflowExecution {
+  id           String                  @id @default(uuid()) @db.Uuid
+  workflowId   String                  @map("workflow_id") @db.Uuid
+  userId       String                  @map("user_id") @db.Uuid
+  status       WorkflowExecutionStatus @default(pending)
+  context      Json?
+  errorMessage String?                 @map("error_message") @db.Text
+  startedAt    DateTime?               @map("started_at")
+  finishedAt   DateTime?               @map("finished_at")
+  createdAt    DateTime                @default(now()) @map("created_at")
+  updatedAt    DateTime                @updatedAt @map("updated_at")
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks    Task[]
+
+  @@index([workflowId, createdAt])
+  @@map("workflow_executions")
+}
+
+model Schedule {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  workflowId     String?   @map("workflow_id") @db.Uuid
+  name           String
+  cronExpression String    @map("cron_expression")
+  timezone       String    @default("Asia/Seoul")
+  taskTemplate   Json?     @map("task_template")
+  enabled        Boolean   @default(true)
+  nextRunAt      DateTime? @map("next_run_at")
+  lastRunAt      DateTime? @map("last_run_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workflow Workflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+
+  @@index([enabled, nextRunAt])
+  @@map("schedules")
+}
+
+/// API Key 원문은 저장하지 않는다. secretRef는 Fly Secrets / 환경변수 이름.
+model AiProvider {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  kind      String   @default("openai-compatible")
+  baseUrl   String?  @map("base_url")
+  secretRef String?  @map("secret_ref")
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  modelConfigs AiModelConfig[]
+  usageLogs    AiUsageLog[]
+
+  @@unique([userId, name])
+  @@map("ai_providers")
+}
+
+model AiModelConfig {
+  id                   String   @id @default(uuid()) @db.Uuid
+  providerId           String   @map("provider_id") @db.Uuid
+  model                String
+  displayName          String?  @map("display_name")
+  contextLength        Int?     @map("context_length")
+  isDefault            Boolean  @default(false) @map("is_default")
+  inputCostPerMillion  Decimal? @map("input_cost_per_million") @db.Decimal(12, 6)
+  outputCostPerMillion Decimal? @map("output_cost_per_million") @db.Decimal(12, 6)
+  enabled              Boolean  @default(true)
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  provider  AiProvider    @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  agents    Agent[]
+  usageLogs AiUsageLog[]
+
+  @@unique([providerId, model])
+  @@map("ai_model_configs")
+}
+
+model AiUsageLog {
+  id            BigInt   @id @default(autoincrement())
+  userId        String?  @map("user_id") @db.Uuid
+  providerId    String?  @map("provider_id") @db.Uuid
+  modelConfigId String?  @map("model_config_id") @db.Uuid
+  taskId        String?  @map("task_id") @db.Uuid
+  model         String
+  inputTokens   Int      @default(0) @map("input_tokens")
+  outputTokens  Int      @default(0) @map("output_tokens")
+  cachedTokens  Int      @default(0) @map("cached_tokens")
+  cost          Decimal? @db.Decimal(12, 6)
+  latencyMs     Int?     @map("latency_ms")
+  status        String   @default("ok")
+  errorMessage  String?  @map("error_message") @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user        User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  provider    AiProvider?    @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  modelConfig AiModelConfig? @relation(fields: [modelConfigId], references: [id], onDelete: SetNull)
+  task        Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("ai_usage_logs")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  userId     String?  @map("user_id") @db.Uuid
+  actorType  String   @map("actor_type")
+  actorId    String?  @map("actor_id")
+  action     String
+  targetType String?  @map("target_type")
+  targetId   String?  @map("target_id")
+  metadata   Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
