@@ -57,6 +57,7 @@
 | 문서 | 다루는 내용 |
 |---|---|
 | [`worker/worker-client.md`](worker/worker-client.md) | `worker-client/windows` 사용법 — 설정, `echo`/`hermes` executor, 재시도, 트러블슈팅 |
+| [`worker/hermes-pc-gateway.md`](worker/hermes-pc-gateway.md) | PC의 Hermes를 게이트웨이로 돌려 터널로 Hub에 연결 (Fly Hermes 앱 대체) |
 
 ## 운영
 

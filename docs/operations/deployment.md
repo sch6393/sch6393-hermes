@@ -111,21 +111,29 @@ Hub 앱 시크릿 (`fly secrets set -a sch6393-hermes ...`):
 - 현재 Fly `nrt`(도쿄) ↔ Supabase `eu-west-1`(아일랜드)로 거리가 멀어 DB 왕복이 수백 ms 수준이다. 느리면 `primary_region`을 `lhr`/`fra`로 바꿔 재배포하면 된다(DB·도메인 변경 없음).
 - 커스텀 도메인을 붙이면 `fly certs add <도메인>` + DNS 설정 후 그 도메인 기준으로 `APP_URL`과 Supabase Redirect URL을 함께 추가한다.
 
-## Hermes 앱 배포
+## Hermes 연결
 
-Hermes 에이전트 런타임을 별도 Fly 앱(`sch6393-hermes-agent`)으로 띄워 Hub 의 AI 호출을 사용자별 Hermes 프로필로 라우팅한다.
-전체 절차는 [`hermes-agent/README.md`](../../hermes-agent/README.md) 에 있다 — **GitHub Actions 워크플로(`deploy-hermes-agent`)가 전부 처리**한다.
+**현재: PC 로컬 Hermes 게이트웨이 + 터널** — 절차는 [`docs/worker/hermes-pc-gateway.md`](../worker/hermes-pc-gateway.md).
+Fly 앱(`sch6393-hermes-agent`)은 삭제했다(다시 쓸 때만 [`hermes-agent/README.md`](../../hermes-agent/README.md)).
 
-1. 저장소 시크릿 등록: `FLY_API_TOKEN`, `HERMES_API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN` (임의의 64자 hex 2개)
-2. Actions → **Deploy Hermes Agent (sch6393-hermes-agent)** → Run workflow
-   - 앱 생성(공개 IP 없음, 머신 1대 `shared-cpu-1x` 512MB) · 볼륨 `hermes_data`(`nrt`, 1GB → `/opt/data`) · 시크릿 · 이미지 배포
-   - `flyctl machine exec` 로 게이트웨이 Webapp 관리 API(`:9120`) 활성화:
-     `webapp.enabled=true`, `webapp.host=0.0.0.0`, `webapp.port=9120`, `gateway.multiplex_profiles=true` → 재시작
-   - Hub 앱 시크릿 설정: `HERMES_API_URL`, `HERMES_DASHBOARD_URL`, `HERMES_DASHBOARD_SESSION_TOKEN`, `HERMES_API_KEY`
+PC 절차 요약:
+1. PC Hermes: `webapp.enabled=true`·`webapp.host=127.0.0.1`·`webapp.port=9120`·`gateway.multiplex_profiles=true`,
+   `.env` 에 `API_SERVER_ENABLED=true`·`API_SERVER_HOST=127.0.0.1`·`API_SERVER_KEY`·`HERMES_DASHBOARD_SESSION_TOKEN`
+2. `hermes gateway install` → `hermes gateway start` (백그라운드)
+3. Tailscale Funnel: `tailscale funnel --bg 8642` + `tailscale funnel --set-path /api 9120` → `https://<host>`
+4. 저장소 시크릿 `HERMES_API_URL`·`HERMES_DASHBOARD_URL` = `https://<host>`, `HERMES_API_SERVER_KEY`·`HERMES_DASHBOARD_SESSION_TOKEN` = PC Hermes 와 같은 값
+5. Actions → **Sync Hub secrets** → Hub 재시작 → `/settings` Hermes 카드 → "지금 동기화"
 
-- 사용자별 프로필 생성·키 동기화는 Hub 가 Webapp 관리 API(`:9120`)로 자동 수행한다 (`/settings` → "지금 동기화").
+- Hub 시크릿 이름: `HERMES_API_URL`, `HERMES_DASHBOARD_URL`, `HERMES_API_KEY`(← 저장소의 `HERMES_API_SERVER_KEY`), `HERMES_DASHBOARD_SESSION_TOKEN`.
+- 사용자별 프로필 생성·키 동기화는 Hub 가 Webapp 관리 API(`/api/profiles`, `/api/env`)로 자동 수행한다.
 - `HERMES_ROUTE_DISABLED=true` 로 라우팅만 끌 수 있고, `HERMES_SYNC_DISABLED=true` 로 동기화 자체를 끌 수 있다.
 - 상세 아키텍처: [Hermes 연동 설계](../architecture/hermes-integration.md).
+
+### (보류) Fly Hermes 앱 방식
+
+이전에는 별도 Fly 앱(`sch6393-hermes-agent`, 머신 512MB·볼륨 1GB)으로 배포했다. Fly 무료 플랜에서 새 머신 생성에
+결제수단이 필요해(403 `We need your payment information`) PC 통합 방식으로 전환했고, 앱·볼륨은 삭제했다
+(워크플로 `delete-hermes-agent.yml`). 다시 쓰려면 `hermes-agent/README.md` + `deploy-hermes-agent.yml`.
 
 ## 마이그레이션
 

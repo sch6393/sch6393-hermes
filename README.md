@@ -83,12 +83,13 @@ npm run dev                   # http://localhost:3000
 
 | 워크플로 | 트리거 |
 |---|---|
-| `.github/workflows/deploy-hub.yml` | `main` push(앱 코드) · 수동 → Hub 앱 배포 |
-| `.github/workflows/deploy-hermes-agent.yml` | `main` push(`hermes-agent/**`) · 수동 → Hermes 앱 생성·배포·Webapp 설정 + Hub 연결 |
-| `.github/workflows/hub-secrets.yml` | 수동 → 저장소 시크릿 값을 Hub Fly 시크릿으로 반영 |
+| `.github/workflows/deploy-hub.yml` | `main` push(앱 코드) · 수동 → Hub 앱 배포 (머신 1대 유지) |
+| `.github/workflows/hub-secrets.yml` | 수동 → 저장소 시크릿 값을 Hub Fly 시크릿으로 반영 (`HERMES_*` 포함) |
+| `.github/workflows/fly-status.yml` | 수동 → 앱·머신·볼륨 상태 읽기 전용 출력 |
+| `.github/workflows/deploy-hermes-agent.yml` · `delete-hermes-agent.yml` | (보류) Fly Hermes 앱 배포/삭제 — 현재는 PC 게이트웨이 사용 |
 
-저장소 시크릿에 `FLY_API_TOKEN`(+ Hermes 배포 시 `HERMES_API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN`)을 등록한다.
-절차는 [`docs/operations/deployment.md`](docs/operations/deployment.md) · [`hermes-agent/README.md`](hermes-agent/README.md) 참고.
+저장소 시크릿에 `FLY_API_TOKEN` 이 필요하다. Hermes 는 **PC 로컬 게이트웨이 + 터널**로 연결한다 →
+[`docs/worker/hermes-pc-gateway.md`](docs/worker/hermes-pc-gateway.md). 배포 절차는 [`docs/operations/deployment.md`](docs/operations/deployment.md).
 
 ## 구현 현황 요약
 

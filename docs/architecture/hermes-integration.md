@@ -23,21 +23,20 @@ AI Hub는 **Hermes(Nous Research `hermes-agent`)를 에이전트 런타임**으�
 > Hermes의 저장소는 SQLite 단일 백엔드다 (`persistence/sqlite`). PostgreSQL 백엔드는 공식 지원이 없다.
 > 그래서 Supabase Postgres는 "Hermes의 DB"가 아니라 **Hub의 컨트롤 플레인 DB**다.
 
-## Hermes 앱 (Fly.io, 내부 전용)
+## Hermes 실행 위치
 
-Web 앱(`sch6393-hermes`)과 **별도 Fly 앱**으로 공식 이미지를 실행한다. 공개 IP 없이 6PN 사설망으로만 통신한다.
+Hermes(게이트웨이 + API 서버 + Webapp)는 두 가지 형태로 돌릴 수 있고, **현재는 (B) PC 통합 + 터널**을 쓴다.
 
-| 항목 | 값 |
-|---|---|
-| 앱 이름 | `sch6393-hermes-agent` (`hermes-agent/fly.toml`) |
-| 이미지 | `docker.io/nousresearch/hermes-agent:stable` |
-| 볼륨 | `hermes_data` → `/opt/data` (`HERMES_HOME`) |
-| 게이트웨이 | s6-overlay supervised `gateway run` |
-| API 서버(추론) | `:8642` — `API_SERVER_ENABLED=true`, `API_SERVER_HOST=0.0.0.0`, `API_SERVER_KEY` |
-| Webapp(관리 REST) | `:9120` — `webapp.enabled: true`, `HERMES_DASHBOARD_SESSION_TOKEN` 으로 인증 |
-| 시크릿 | `API_SERVER_KEY`, `HERMES_DASHBOARD_SESSION_TOKEN` |
+| | (A) Fly 별도 앱 `sch6393-hermes-agent` | (B) PC 로컬 게이트웨이 + 터널 ← **채택** |
+|---|---|---|
+| 실행 위치 | Fly 머신(1대) + 볼륨 `/opt/data` | 실행 PC의 `hermes gateway` (데이터 `%LOCALAPPDATA%\hermes`) |
+| Hub → Hermes | 6PN 사설망 `http://sch6393-hermes-agent.internal:8642` | `https://<tunnel-host>` (Tailscale Funnel: `/`→8642, `/api/*`→9120) |
+| 비용 | 머신+볼륨 과금 (Free 플랜은 카드 필요) | 0 (PC가 켜져 있을 때만) |
+| 상태 | 삭제됨 (다시 쓸 때: [hermes-agent/README.md](../../hermes-agent/README.md)) | [hermes-pc-gateway.md](../worker/hermes-pc-gateway.md) |
 
-배포 절차는 [`hermes-agent/README.md`](../../hermes-agent/README.md).
+- PC 가 꺼져 있거나 `HERMES_*` 연결이 없으면 Hub 는 자동으로 **사용자 Provider 직접 호출로 폴백**한다.
+- 게이트웨이 설정(공통): `API_SERVER_ENABLED=true` + `API_SERVER_KEY`, `webapp.enabled: true` + `HERMES_DASHBOARD_SESSION_TOKEN`,
+  `gateway.multiplex_profiles: true`.
 
 ## 사용자별 프로필 (에이전트 격리)
 

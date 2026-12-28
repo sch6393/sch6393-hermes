@@ -16,6 +16,18 @@
 
 ## 미릴리스 (2026-12-28)
 
+### Hermes 를 PC 게이트웨이 + 터널로 전환 · Fly Hermes 앱 삭제 (2026-12-28)
+
+- **배경**: Fly 무료 플랜에서 새 앱 머신 생성에 결제수단이 필요해(403 `We need your payment information`) Fly Hermes 앱 배포가 막혔다.
+  Hermes 는 PC 에 이미 설치되어 있고 데이터(메모리·스킬·프로필)도 PC 디스크에 두는 게 자연스러워 **PC 게이트웨이 + 터널**로 전환.
+- **정리**: 워크플로 `delete-hermes-agent.yml`(confirm=`destroy` 가드) 추가 후 실행 → Fly 앱 `sch6393-hermes-agent`(+볼륨 `hermes_data`) 삭제 확인.
+  상태 확인용 읽기 전용 `fly-status.yml` 도 추가.
+- **전환 준비**: `hub-secrets.yml` 이 `HERMES_API_URL`·`HERMES_DASHBOARD_URL`·`HERMES_API_KEY`(← `HERMES_API_SERVER_KEY`)·`HERMES_DASHBOARD_SESSION_TOKEN` 도 Hub 시크릿으로 반영하도록 확장.
+- **문서**: [`docs/worker/hermes-pc-gateway.md`](docs/worker/hermes-pc-gateway.md) 신설(PC 게이트웨이 설정·백그라운드 실행·Tailscale Funnel·저장소 시크릿·트러블슈팅),
+  `hermes-integration`·`deployment`·`hermes-agent/README`·`README`·`docs/README`·`.github/copilot-instructions.md` 갱신.
+- **검증(로컬 실제 Hermes v1.0.7)**: `webapp.host=127.0.0.1` + `HERMES_DASHBOARD_SESSION_TOKEN` 로 `:9120` 의 `/api/status`·`PUT /api/env`·프로필 생성이 동작함을 확인
+  (터널은 로컬에서 127.0.0.1 로 접속하므로 loopback 바인딩으로 충분).
+
 ### Fly 머신 크기 축소 — Hub 256MB 1대 · Hermes 512MB 1대 (2026-12-28)
 
 - **배경**: Fly 무료 플랜(카드 등록 시 월 $5 사용량) 안에서 두 앱을 돌리기 위해 머신 크기를 낮췄다.

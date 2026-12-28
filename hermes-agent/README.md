@@ -1,5 +1,9 @@
 # Hermes Agent 앱 (Fly.io) — 배포 가이드
 
+> **현재 상태 (보류·삭제됨)**: Fly 앱 `sch6393-hermes-agent` 는 결제수단 요구(403) 때문에 삭제했고,
+> 지금은 **PC 로컬 Hermes 게이트웨이 + 터널** 방식으로 연결한다 → [`docs/worker/hermes-pc-gateway.md`](../docs/worker/hermes-pc-gateway.md).
+> 이 문서는 다시 Fly 앱으로 돌아갈 때의 절차다.
+
 AI Hub(`sch6393-hermes`)의 **에이전트 런타임**을 별도 Fly 앱으로 배포한다.
 공식 이미지 `nousresearch/hermes-agent:stable` 를 그대로 쓰고, Web 앱과 6PN 사설망으로만 통신한다. **공개 IP 는 만들지 않는다.**
 
